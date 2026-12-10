@@ -17,7 +17,7 @@
       return (
         '<tr data-agent="' + V.esc(n.name) + '"' + activeStyle + ">" +
         "<td><strong>" + V.esc(n.name) + "</strong></td>" +
-        "<td>" + V.esc(n.position_name || "-") + "</td>" +
+        "<td>" + V.esc(V.jp ? V.jp.position(n.position_name || "-") : (n.position_name || "-")) + "</td>" +
         '<td class="mono">' + V.esc(st.deposit ?? "-") + "</td>" +
         '<td class="mono">' + V.esc(st.vitality ?? "-") + "</td>" +
         '<td class="mono">' + V.esc(fulText) + "</td>" +
@@ -53,32 +53,34 @@
       return !yw || V.cmpYW(yw, targetYW) <= 0;
     });
     const st = V.resolveAgentStateAtYW ? V.resolveAgentStateAtYW(node.name, node) : node;
+    const jp = V.jp || {};
     const skillsHtml = Object.entries(st.skills || {})
       .sort((a, b) => Number(b[1]) - Number(a[1]))
-      .map(([sk, val]) => '<span class="pill">' + V.esc(sk) + ": <strong>" + V.esc(val) + "</strong> (" + V.esc(V.skillTierLabel(val)) + ")</span>")
+      .map(([sk, val]) => '<span class="pill">' + V.esc(jp.skill ? jp.skill(sk) : sk) + ": <strong>" + V.esc(val) + "</strong> (" + V.esc(V.skillTierLabel(val)) + ")</span>")
       .join("") || '<span class="muted">スキル記録なし</span>';
     const possHtml = (st.possessions || [])
       .map(p => '<span class="pill">' + V.esc(typeof p === "string" ? p : p.name) + "</span>")
       .join("") || '<span class="muted">所持品なし</span>';
     const diaryHtml = diaries.length
-      ? diaries.slice(-5).reverse().map(d =>
-          '<div style="border-left:2px solid #3b82f6;padding-left:8px;margin-bottom:8px;">' +
-          '<div class="mono muted">' + V.esc(d.time) + "</div>" +
-          "<div>" + V.esc(typeof d.content === "object" ? (d.content.summary || d.content.diary || JSON.stringify(d.content)) : (d.content || d.summary || "")) + "</div></div>"
-        ).join("")
+      ? diaries.slice(-5).reverse().map(d => {
+          const fallback = typeof d.content === "object" ? (d.content.summary || d.content.diary || JSON.stringify(d.content)) : (d.content || d.summary || "");
+          return '<div style="border-left:2px solid #3b82f6;padding-left:8px;margin-bottom:8px;">' +
+            '<div class="mono muted">' + V.esc(d.time) + "</div>" +
+            "<div>" + V.esc(d.summary_ja || fallback) + "</div></div>";
+        }).join("")
       : '<div class="muted">この時点までの週次日記はまだありません。</div>';
 
     box.innerHTML =
-      "<h3>" + V.esc(node.name) + ' <span class="badge">' + V.esc(node.gender || "-") + " / 年齢 " + V.esc(node.age ?? "-") + "</span></h3>" +
+      "<h3>" + V.esc(node.name) + ' <span class="badge">' + V.esc(jp.gender ? jp.gender(node.gender || "-") : (node.gender || "-")) + " / 年齢 " + V.esc(node.age ?? "-") + "</span></h3>" +
       '<p class="muted">' + V.esc(node.brief_introduction || "") + "</p>" +
-      "<p><strong>役職:</strong> " + V.esc(node.position_name || "-") + "（週収: " + V.esc(node.weekly_income ?? 0) + " / 預金: " + V.esc(st.deposit ?? 0) + "）</p>" +
-      "<h3>充足度 &amp; Vitality (0-100)</h3>" +
-      V.renderBarRows({ vitality: st.vitality, ...(st.fulfillment || {}) }, 100) +
-      '<h3 style="margin-top:10px;">定量性格 Personality (0-100)</h3>' +
-      V.renderBarRows(node.personality_quantitative, 100) +
-      '<h3 style="margin-top:10px;">定量才能 Talents (0-100)</h3>' +
-      V.renderBarRows(node.talents_quantitative, 100) +
-      '<h3 style="margin-top:10px;">オープンエンド Skills (0/10/30/100/300)</h3>' +
+      "<p><strong>役職:</strong> " + V.esc(jp.position ? jp.position(node.position_name || "-") : (node.position_name || "-")) + "（週収: " + V.esc(node.weekly_income ?? 0) + " / 預金: " + V.esc(st.deposit ?? 0) + "）</p>" +
+      "<h3>充足度 &amp; 活力 (0-100)</h3>" +
+      V.renderBarRows(jp.mapMetricKeys ? jp.mapMetricKeys({ vitality: st.vitality, ...(st.fulfillment || {}) }) : { vitality: st.vitality, ...(st.fulfillment || {}) }, 100) +
+      '<h3 style="margin-top:10px;">定量性格 (0-100)</h3>' +
+      V.renderBarRows(jp.mapMetricKeys ? jp.mapMetricKeys(node.personality_quantitative) : node.personality_quantitative, 100) +
+      '<h3 style="margin-top:10px;">定量才能 (0-100)</h3>' +
+      V.renderBarRows(jp.mapMetricKeys ? jp.mapMetricKeys(node.talents_quantitative) : node.talents_quantitative, 100) +
+      '<h3 style="margin-top:10px;">スキル (0/10/30/100/300)</h3>' +
       '<div class="pill-list">' + skillsHtml + "</div>" +
       '<h3 style="margin-top:10px;">所持品 (' + V.esc((st.possessions || []).length) + "/50)</h3>" +
       '<div class="pill-list">' + possHtml + "</div>" +
@@ -93,18 +95,19 @@
     const spLocs = (spWeek && spWeek.locations) || {};
     const locs = (g.nodes || []).filter(n => n.node_type === "location");
     const locEl = document.getElementById("locationsList");
+    const jpTop = V.jp || {};
     if (locEl) {
       locEl.innerHTML = locs.length
         ? locs.map(l => {
             const sl = spLocs[l.id] || {};
             const durTxt = sl.durability !== null && sl.durability !== undefined
-              ? ' · <span class="badge ' + (sl.durability < 50 ? "err" : sl.durability < 75 ? "warn" : "ok") + '">耐久 ' + Math.round(sl.durability) + "% (" + V.esc(sl.condition || "good") + ")</span>"
+              ? ' · <span class="badge ' + (sl.durability < 50 ? "err" : sl.durability < 75 ? "warn" : "ok") + '">耐久 ' + Math.round(sl.durability) + "% (" + V.esc(jpTop.condition ? jpTop.condition(sl.condition || "good") : (sl.condition || "good")) + ")</span>"
               : "";
             const qualTxt = sl.material_quality !== null && sl.material_quality !== undefined
               ? ' <span class="mono muted">素材Q=' + Number(sl.material_quality).toFixed(2) + " / 技術=" + Number(sl.craftsmanship ?? 0.65).toFixed(2) + "</span>"
               : "";
             return '<div style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">' +
-              "<strong>" + V.esc(l.name) + '</strong> <span class="badge">' + V.esc(l.kind) + " / " + V.esc(l.size) + "</span>" +
+              "<strong>" + V.esc(jpTop.location ? jpTop.location(l.name) : l.name) + '</strong> <span class="badge">' + V.esc(jpTop.kind ? jpTop.kind(l.kind) : l.kind) + " / " + V.esc(jpTop.size ? jpTop.size(l.size) : l.size) + "</span>" +
               durTxt + qualTxt +
               (typeof l.x === "number" ? ' <span class="mono muted">' + V.esc(V.fmtCoord(l.x, l.y)) + "</span>" : "") +
               (Array.isArray(sl.built_by) && sl.built_by.length ? '<div class="muted">協力建築: ' + V.esc(sl.built_by.join(", ")) + "</div>" : "") +
@@ -119,7 +122,7 @@
       posEl.innerHTML = poss.length
         ? poss.map(p =>
             '<div style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">' +
-            "<strong>" + V.esc(p.name) + '</strong> <span class="badge">週収 ' + V.esc(p.weekly_income) + " / 定員 " + V.esc(p.capacity ?? "-") + "</span>" +
+            "<strong>" + V.esc(jpTop.position ? jpTop.position(p.name) : p.name) + '</strong> <span class="badge">週収 ' + V.esc(p.weekly_income) + " / 定員 " + V.esc(p.capacity ?? "-") + "</span>" +
             '<div class="muted">在籍: ' + V.esc((p.occupied_by || []).join(", ") || "空席") + "</div></div>"
           ).join("")
         : '<span class="muted">役職データなし</span>';
@@ -161,16 +164,17 @@
         ? V.worldSpeechAndHistory.renderYearLayersAndArchiveHtml()
         : "";
 
+      const pubJaMap = new Map((V.state.bundle?.public_events || []).map(pe => [pe.event_name, pe.event_name_ja || pe.event_name]));
       evEl.innerHTML =
         historyHtml +
         ecologyHtml +
         '<h3 style="margin-top:10px;">公共イベント (' + pubs.length + ")</h3>" +
-        (pubs.map(e => '<div class="pill" style="margin:0 6px 6px 0;display:inline-block;">' + V.esc(e.event_name_ja || e.event_name) + " (Y" + V.esc(e.start_year) + "-W" + V.esc(e.start_week) + "-D" + V.esc(e.start_day) + ")</div>").join("") || '<div class="muted">なし</div>') +
+        (pubs.map(e => '<div class="pill" style="margin:0 6px 6px 0;display:inline-block;">' + V.esc(e.event_name_ja || pubJaMap.get(e.event_name) || e.event_name) + " (Y" + V.esc(e.start_year) + "-W" + V.esc(e.start_week) + "-D" + V.esc(e.start_day) + ")</div>").join("") || '<div class="muted">なし</div>') +
         '<h3 style="margin-top:10px;">アクティビティ記録 (' + acts.length + ")</h3>" +
         "<table><thead><tr><th>時点</th><th>種別</th><th>活動名</th><th>場所</th><th>参加者</th></tr></thead><tbody>" +
         acts.map(a =>
-          '<tr><td class="mono">' + V.esc(a.activity_time) + '</td><td><span class="badge">' + V.esc(a.activity_type) + "</span></td>" +
-          "<td>" + V.esc(a.activity_name) + "</td><td>" + V.esc(a.location || "-") + "</td><td>" + V.esc((a.participants || []).join(", ")) + "</td></tr>"
+          '<tr><td class="mono">' + V.esc(a.activity_time) + '</td><td><span class="badge">' + V.esc(jp.activityType ? jp.activityType(a.activity_type) : a.activity_type) + "</span></td>" +
+          "<td>" + V.esc(jp.activityName ? jp.activityName(a.activity_name) : a.activity_name) + "</td><td>" + V.esc(jp.location ? jp.location(a.location || "-") : (a.location || "-")) + "</td><td>" + V.esc((a.participants || []).join(", ")) + "</td></tr>"
         ).join("") +
         "</tbody></table>";
     }

@@ -15,13 +15,14 @@
     const hasWidth = loc.width !== null && loc.width !== undefined;
     const hasDur = loc.durability !== null && loc.durability !== undefined;
     const hasMat = loc.material_quality !== null && loc.material_quality !== undefined;
+    const jp = V.jp || {};
     return (
-      '<div class="world-detail-title">' + V.esc(loc.name) + "</div>" +
-      '<div class="muted">' + V.esc(loc.kind === "private" ? "住居" : "公共施設") + " · " + V.esc(loc.size || "") + (loc.active === false ? ' · <span class="badge err">廃止済</span>' : "") + "</div>" +
+      '<div class="world-detail-title">' + V.esc(jp.location ? jp.location(loc.name) : loc.name) + "</div>" +
+      '<div class="muted">' + V.esc(loc.kind === "private" ? "住居" : "公共施設") + " · " + V.esc(jp.size ? jp.size(loc.size || "") : (loc.size || "")) + (loc.active === false ? ' · <span class="badge err">廃止済</span>' : "") + "</div>" +
       '<div class="world-detail-grid">' +
         '<div class="world-detail-stat"><span class="muted">世界座標 (x, y)</span><strong class="mono">' + V.esc(V.fmtCoord(loc.x, loc.y)) + "</strong></div>" +
         '<div class="world-detail-stat"><span class="muted">占有領域 (W × H)</span><strong class="mono">' + (hasWidth ? V.esc(loc.width + " × " + loc.height) : "模式表示") + "</strong></div>" +
-        (hasDur ? '<div class="world-detail-stat"><span class="muted">耐久 / 状態（世界の風化）</span><strong class="mono">' + V.esc(Math.round(loc.durability) + "% · " + (loc.condition || "good")) + "</strong></div>" : "") +
+        (hasDur ? '<div class="world-detail-stat"><span class="muted">耐久 / 状態（世界の風化）</span><strong class="mono">' + V.esc(Math.round(loc.durability) + "% · " + (jp.condition ? jp.condition(loc.condition || "good") : (loc.condition || "good"))) + "</strong></div>" : "") +
         (hasMat ? '<div class="world-detail-stat"><span class="muted">素材品質 / 施工技術</span><strong class="mono">' + V.esc(Number(loc.material_quality).toFixed(2) + " / " + Number(loc.craftsmanship ?? 0.65).toFixed(2)) + "</strong></div>" : "") +
       "</div>" +
       (loc.built_by?.length ? '<div class="muted" style="margin-bottom:6px;">協力建築チーム: <strong>' + V.esc(loc.built_by.join(", ")) + "</strong></div>" : "") +
@@ -46,15 +47,16 @@
     const lcText = p.last_confirmed
       ? (p.last_confirmed_loc?.name || p.last_confirmed.location_id || "自由座標") + " " + V.fmtCoord(p.last_confirmed.x, p.last_confirmed.y) + " (" + (p.last_confirmed.observed_at || "—") + ")"
       : "記録なし";
+    const jp = V.jp || {};
     return (
       '<div class="world-detail-title">' + V.esc(person.name) + "</div>" +
-      '<div class="muted">' + V.esc(person.age ?? "—") + "歳 · " + V.esc(person.gender || "") + ' · <span class="badge ' + (p.x !== null ? "ok" : "warn") + '">' + V.esc(p.reason) + "</span></div>" +
-      '<div class="world-description" style="margin-top:8px">' + V.esc(person.position_name || "役職不明") + "</div>" +
+      '<div class="muted">' + V.esc(person.age ?? "—") + "歳 · " + V.esc(jp.gender ? jp.gender(person.gender || "") : (person.gender || "")) + ' · <span class="badge ' + (p.x !== null ? "ok" : "warn") + '">' + V.esc(p.reason) + "</span></div>" +
+      '<div class="world-description" style="margin-top:8px">' + V.esc(jp.position ? jp.position(person.position_name || "役職不明") : (person.position_name || "役職不明")) + "</div>" +
       '<div class="world-detail-grid">' +
         '<div class="world-detail-stat"><span class="muted">現在座標 (精度: ' + V.esc(H.PRECISION_JP[p.precision] || p.precision) + ')</span><strong class="mono">' + V.esc(V.fmtCoord(p.x, p.y)) + "</strong></div>" +
-        '<div class="world-detail-stat"><span class="muted">確定活動場所</span><strong>' + V.esc(p.location?.name || "未確定") + "</strong></div>" +
+        '<div class="world-detail-stat"><span class="muted">確定活動場所</span><strong>' + V.esc(jp.location && p.location?.name ? jp.location(p.location.name) : (p.location?.name || "未確定")) + "</strong></div>" +
         '<div class="world-detail-stat"><span class="muted">最終確認地点</span><strong>' + V.esc(lcText) + "</strong></div>" +
-        '<div class="world-detail-stat"><span class="muted">所有住居 (OWNS_HOME)</span><strong>' + V.esc(p.home?.name || "記録なし") + "</strong></div>" +
+        '<div class="world-detail-stat"><span class="muted">所有住居</span><strong>' + V.esc(jp.location && p.home?.name ? jp.location(p.home.name) : (p.home?.name || "記録なし")) + "</strong></div>" +
         '<div class="world-detail-stat"><span class="muted">預金</span><strong>' + V.esc(st.deposit ?? "—") + "</strong></div>" +
         '<div class="world-detail-stat"><span class="muted">週収</span><strong>' + V.esc(person.weekly_income ?? "—") + "</strong></div>" +
       "</div>" +
@@ -65,9 +67,9 @@
         ? p.movements.map(m => {
             const badgeCls = m.status === "completed" ? "ok" : m.status === "blocked" ? "err" : "warn";
             return (
-              '<div class="world-feed-item"><span class="badge ' + badgeCls + '">' + V.esc(m.status) + "</span> " +
-              V.esc(I.formatMinuteHHMM(m.start_minute)) + "→" + V.esc(I.formatMinuteHHMM(m.end_minute)) + " · " + V.esc(m.to_location_id || "—") +
-              '<span class="muted">距離 ' + V.esc(m.distance ?? 0) + " / " + V.esc(m.activity_name || m.reason || "") + "</span></div>"
+              '<div class="world-feed-item"><span class="badge ' + badgeCls + '">' + V.esc(jp.moveStatus ? jp.moveStatus(m.status) : m.status) + "</span> " +
+              V.esc(I.formatMinuteHHMM(m.start_minute)) + "→" + V.esc(I.formatMinuteHHMM(m.end_minute)) + " · " + V.esc(jp.location ? jp.location(m.to_location_id || "—") : (m.to_location_id || "—")) +
+              '<span class="muted">距離 ' + V.esc(m.distance ?? 0) + " / " + V.esc(jp.activityName ? jp.activityName(m.activity_name || m.reason || "") : (m.activity_name || m.reason || "")) + "</span></div>"
             );
           }).join("")
         : '<div class="muted">当日の移動記録なし</div>') +
@@ -108,9 +110,10 @@
         const outreachNote = pr.outreach_logs && pr.outreach_logs.length
           ? '<div class="muted" style="font-size:11px;margin-top:2px;">Graph仲介: ' + V.esc(pr.outreach_logs[0].note || "") + "</div>"
           : "";
+        const jpP = V.jp || {};
         return (
-          '<div class="world-feed-item"><span class="badge ' + cls + '">' + V.esc(pr.status) + " " + pct + "%</span> " +
-          "<strong>" + V.esc(pr.display_name || pr.project_type) + "</strong>" +
+          '<div class="world-feed-item"><span class="badge ' + cls + '">' + V.esc(jpP.projectStatus ? jpP.projectStatus(pr.status) : pr.status) + " " + pct + "%</span> " +
+          "<strong>" + V.esc(jpP.location ? jpP.location(pr.display_name || pr.project_type) : (pr.display_name || pr.project_type)) + "</strong>" +
           '<div class="muted" style="font-size:11px;">発起: ' + V.esc(pr.initiator || "—") +
           " · 協力: " + V.esc((pr.contributors || []).join(", ")) +
           " · 素材品質 " + V.esc(Number(pr.material_quality || 0).toFixed(2)) +

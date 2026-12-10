@@ -99,14 +99,38 @@
     custom: "出来事",
   };
 
+  const GENDER_JP = { male: "男性", female: "女性", nonbinary: "ノンバイナリー", other: "その他" };
+  const SIZE_JP = { small: "小", medium: "中", large: "大" };
+  const KIND_JP = { public: "公共", private: "住居" };
+  const MOVE_STATUS_JP = { completed: "到着済", in_progress: "移動中", blocked: "通行止め", cancelled: "中止" };
+  const METRIC_JP = {
+    vitality: "活力", mood: "気分", material: "物質", social: "社交", esteem: "自尊",
+    openness: "開放性", conscientiousness: "誠実性", extraversion: "外向性", agreeableness: "協調性", neuroticism: "繊細さ",
+    creativity: "創造力", leadership: "指導力", analytical: "分析力", physical: "身体力", social_grace: "社交力",
+    craftsmanship: "工芸力", resilience: "回復力", empathy: "共感力", intellect: "知性", charisma: "魅力",
+    athletics: "運動", artistry: "芸術", logic: "論理", diplomacy: "交渉", endurance: "耐久",
+  };
+  const SKILL_JP = {
+    carpentry: "木工", masonry: "石工", smithing: "鍛冶", metalwork: "金工", surveying: "測量",
+    architecture: "建築設計", forestry: "林業", mining: "採掘", farming: "農業", baking: "製パン",
+    cooking: "料理", medicine: "医療", herbalism: "薬草学", mediation: "調停", logistics: "物流",
+    accounting: "会計", teaching: "教育", storytelling: "物語・記録", crafting: "工芸", engineering: "工学",
+  };
+
   const LOCATION_PHRASE_MAP = [
     [/^home\//i, "自宅："],
     [/^loc:/i, ""],
+    [/Stone Foundation for New Workshop/gi, "新工房の石基礎"],
+    [/Stone Foundation for Riverside Workshop/gi, "川辺工房の石基礎"],
+    [/Stone Foundation for New Tavern/gi, "新酒場の石基礎"],
+    [/Stone Granary/gi, "石造穀物庫"],
     [/Valley Cafe/gi, "渓谷カフェ"],
     [/Village Smithy/gi, "村の鍛冶場"],
     [/Timber Mill/gi, "製材所"],
+    [/Lumber Yard/gi, "材木置場"],
     [/Quarry Depot/gi, "採石場"],
     [/Market Square/gi, "市場広場"],
+    [/Market Hall/gi, "市場ホール"],
     [/Town Hall/gi, "村役場"],
     [/Community Hall/gi, "集会所"],
     [/River Crossing/gi, "川の渡し場"],
@@ -129,6 +153,28 @@
     [/Cottage/gi, "小屋"],
     [/House/gi, "家"],
     [/Home/gi, "自宅"],
+  ];
+
+  const POSITION_PHRASE_MAP = [
+    [/Silverbrook Valley Builders Guild\//gi, "銀渓谷 建築ギルド / "],
+    [/Silverbrook Valley Smiths Guild\//gi, "銀渓谷 鍛冶ギルド / "],
+    [/Silverbrook Valley Scholars Guild\//gi, "銀渓谷 学者ギルド / "],
+    [/Silverbrook Valley Mediators Guild\//gi, "銀渓谷 調停ギルド / "],
+    [/Silverbrook Valley Provisioners Guild\//gi, "銀渓谷 調達ギルド / "],
+    [/Bridgewright and Architect/gi, "橋梁技師・建築家"],
+    [/Master Timber Framer/gi, "木造棟梁"],
+    [/Master Blacksmith/gi, "鍛冶師親方"],
+    [/Stone Mason/gi, "石工"],
+    [/Quarry Master/gi, "採石責任者"],
+    [/Valley Surveyor/gi, "渓谷測量士"],
+    [/Village Mediator and Factor/gi, "村の調停役・交易掛"],
+    [/Healer|Physician/gi, "医師・治療師"],
+    [/Baker/gi, "パン職人"],
+    [/Farmer|Grower/gi, "農夫"],
+    [/Forester|Lumberjack/gi, "林業師"],
+    [/Miner/gi, "鉱夫"],
+    [/Archivist|Chronicler/gi, "記録官"],
+    [/Merchant|Trader/gi, "商人"],
   ];
 
   function lookup(map, val) {
@@ -168,6 +214,23 @@
     return raw;
   }
 
+  function trPosition(name) {
+    let s = String(name ?? "").trim();
+    if (!s) return "";
+    for (const [re, rep] of POSITION_PHRASE_MAP) {
+      s = s.replace(re, rep);
+    }
+    return s;
+  }
+
+  function mapMetricKeys(obj) {
+    const out = {};
+    for (const [k, v] of Object.entries(obj || {})) {
+      out[lookup(METRIC_JP, k)] = v;
+    }
+    return out;
+  }
+
   V.jp = {
     season: v => lookup(SEASON_JP, v),
     weather: v => lookup(WEATHER_JP, v),
@@ -179,6 +242,14 @@
     projectStatus: v => lookup(PROJECT_STATUS_JP, v),
     activityType: v => lookup(ACTIVITY_TYPE_JP, v),
     category: v => lookup(CATEGORY_JP, v),
+    gender: v => lookup(GENDER_JP, v),
+    size: v => lookup(SIZE_JP, v),
+    kind: v => lookup(KIND_JP, v),
+    moveStatus: v => lookup(MOVE_STATUS_JP, v),
+    metric: v => lookup(METRIC_JP, v),
+    skill: v => lookup(SKILL_JP, v),
+    mapMetricKeys,
+    position: trPosition,
     location: trLocation,
     activityName: trActivityName,
     dialogueText: trDialogueText,
