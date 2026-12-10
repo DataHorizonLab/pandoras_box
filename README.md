@@ -12,10 +12,10 @@
 
 ## GitHub Pages での公開手順
 
-1. GitHub 上で空リポジトリ `DataHorizonLab/agentpia-viewer` を作成する。
+1. GitHub 上で空リポジトリ `DataHorizonLab/pandoras_box` を作成する。
 2. このリポジトリを `main` ブランチへ Push する。
 3. GitHub リポジトリの **Settings → Pages → Build and deployment** で **Source: Deploy from a branch / Branch: `main` / Folder: `/ (root)`** を選択して保存する。
-4. 数分後に `https://datahorizonlab.github.io/agentpia-viewer/` で公開されます。
+4. 数分後に `https://datahorizonlab.github.io/pandoras_box/` で公開されます。
 
 ## データの更新方法（`agentpia` 本体から書き出し）
 
