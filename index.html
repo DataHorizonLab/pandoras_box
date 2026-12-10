@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>agentpia · 箱庭 World View</title>
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/world_view.css" />
+</head>
+<body>
+  <header>
+    <h1>
+      <span>agentpia <span class="world-identity">箱庭 World View</span></span>
+      <span class="badge">Agentopia 公式準拠</span>
+      <span id="engineStatus" class="badge ok">待機中</span>
+    </h1>
+    <div class="toolbar">
+      <select id="worldSelect" title="ワールド切替"><option value="">（ワールド未読込）</option></select>
+      <label class="muted" style="cursor:pointer;">
+        <input type="file" id="fileInput" accept=".json" style="display:none;" />
+        <button type="button" id="openJsonBtn">JSON読込</button>
+      </label>
+      <button type="button" id="watchBtn" title="対応ブラウザで viewer_bundle.json の更新を自動監視">自動監視(β)</button>
+    </div>
+  </header>
+  <main>
+    <div id="statusBanner" class="status-msg">公開ワールドデータを読み込んでいます（<code>data/worlds_index.json</code>）…</div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="timeline-bar">
+      <strong>週次スナップショット:</strong>
+      <input type="range" id="timeSlider" min="0" max="0" value="0" />
+      <span id="timeLabel" class="badge">-</span>
+      <span class="muted">※ Graph・住民状態は選択週終了時点。World Viewの活動日は日別記録を表示します。設定・介入は最新時点です。</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="worldMapTab">World View · 世界の観測</button>
+      <button class="tab-btn" data-tab="graphTab">Graph View · 関係グラフ</button>
+      <button class="tab-btn" data-tab="agentsTab">住民（エージェント）</button>
+      <button class="tab-btn" data-tab="worldTab">場所・役職・イベント</button>
+      <button class="tab-btn" data-tab="rewardsTab">Life Reward・社会評価</button>
+      <button class="tab-btn" data-tab="godTab">観測者介入（God Mode）</button>
+    </div>
+    <!-- Tab 0: World View (2D Coordinate Map + Legacy Schematic Fallback) -->
+    <section id="worldMapTab" class="tab-panel active">
+      <div class="world-layout">
+        <div>
+          <div class="card world-map-card">
+            <div class="world-head">
+              <div>
+                <h2>世界の観測 <span id="worldDayLabel" class="badge">—</span> <span id="worldSpatialBadge" class="badge ok">座標モード</span></h2>
+                <div id="worldSpatialSubtitle" class="muted">正式な2次元世界座標系（world_unit）から日別の確定位置と活動履歴を投影します。</div>
+              </div>
+              <div class="world-controls">
+                <button type="button" id="worldPrev" aria-label="前の日">◀</button>
+                <button type="button" id="worldPlay" aria-label="再生" aria-pressed="false">▶ 再生</button>
+                <button type="button" id="worldNext" aria-label="次の日">▶</button>
+                <select id="worldSpeed" aria-label="再生速度">
+                  <option value="1200">1×</option>
+                  <option value="600">2×</option>
+                  <option value="240">5×</option>
+                  <option value="100">12×</option>
+                </select>
+                <button type="button" id="worldZoomOut" title="縮小">−</button>
+                <button type="button" id="worldZoomReset" title="表示リセット">100%</button>
+                <button type="button" id="worldZoomIn" title="拡大">＋</button>
+              </div>
+            </div>
+            <div id="worldDayBar" aria-label="活動日"></div>
+            <div id="worldIntradayBar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 16px 10px;font-size:.82rem;">
+              <strong>日内時刻:</strong>
+              <span id="worldTimeClock" class="badge ok mono">08:45</span>
+              <input type="range" id="worldMinuteSlider" min="0" max="1439" value="525" style="flex:1;min-width:140px;" aria-label="日内時刻（分）" />
+              <span id="worldMovementSummary" class="muted">移動記録なし</span>
+            </div>
+            <div id="worldFilterBar">
+              <label><input type="checkbox" class="worldLayerFilter" value="public" checked /> 公共施設</label>
+              <label><input type="checkbox" class="worldLayerFilter" value="private" checked /> 住居</label>
+              <label><input type="checkbox" class="worldLayerFilter" value="confirmed" checked /> 確定位置</label>
+              <label><input type="checkbox" class="worldLayerFilter" value="routes" checked /> 移動経路</label>
+              <label><input type="checkbox" class="worldLayerFilter" value="last_confirmed" /> 最終確認地点（残像）</label>
+              <label><input type="checkbox" class="worldLayerFilter" value="grid" /> 座標グリッド</label>
+              <label>演出: <select id="worldFxPreview" style="font-size:12px;"><option value="auto">世界データ通り</option><option value="morning">🌅 朝</option><option value="day">☀️ 昼</option><option value="evening">🌇 夕</option><option value="night">🌙 晩（窓灯り）</option><option value="cloudy">☁️ 曇り</option><option value="rain">🌧️ 雨</option><option value="storm">⛈️ 嵐（稲妻）</option><option value="snow">❄️ 雪</option><option value="heatwave">🔥 猛暑</option></select></label>
+              <span id="worldCoordSysInfo" class="mono" style="margin-left:auto;color:#93c5fd;"></span>
+            </div>
+            <div id="worldMapWrap"><svg id="worldMapSvg" role="group" aria-label="世界座標マップ" viewBox="0 0 1000 600"></svg></div>
+            <div class="world-map-footer">
+              <span><span class="dot" style="background:#7bd8bc"></span>公共施設（固定座標）</span>
+              <span><span class="dot" style="background:#e7c497"></span>住居（所有関係・固定座標）</span>
+              <span><span class="dot" style="background:#60a5fa"></span>住民（確定活動・施設代表点）</span>
+              <span><span class="dot" style="background:transparent;border:2px dashed #93c5fd"></span>最終確認地点（当日不明時の参考）</span>
+              <span>※ ドラッグでパン・ホイールでズーム（描画専用、世界座標は不変）</span>
+            </div>
+            <div id="artLayerNote"></div>
+          </div>
+          <div class="card" id="worldUnknownCard">
+            <h2>当日の位置が未確定 / 不明な住民 <span class="badge warn" id="worldUnknownCount">0</span></h2>
+            <div id="worldUnknownList" class="world-person-list muted">位置不明の住民はいません。</div>
+            <div class="muted" style="margin-top:4px;">※ Solo / 場所未指定の Public 等は (0,0) や自宅へ自動配置せず、未確定として保持します。</div>
+          </div>
+          <div class="card">
+            <h2>その日の出来事（確定活動 vs 予定）</h2>
+            <div id="worldFeed" class="world-feed muted">ワールドを読み込んでください。</div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h2>観測対象</h2>
+            <div id="worldDetail" class="muted">住民や場所を選択してください。</div>
+          </div>
+          <div class="card">
+            <h2>住民一覧 <span class="badge" id="worldPeopleCount">0</span></h2>
+            <div id="worldPeople" class="world-person-list"></div>
+            <div class="muted">当日の活動場所が確定しない住民も一覧から観測できます。</div>
+          </div>
+          <div class="card">
+            <h2>会話・独り言（選択日）</h2>
+            <div id="worldDialogueFeed" class="world-feed muted">ワールドを読み込んでください。</div>
+          </div>
+        </div>
+      </div>
+      <div id="worldTooltip" hidden role="tooltip"></div>
+    </section>
+    <!-- Tab 1: Temporal Property Graph -->
+    <section id="graphTab" class="tab-panel">
+      <div class="split">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+            <h2 style="margin:0;">Temporal Property Graph <span id="graphStatsText" class="muted" style="font-size:12px;font-weight:400;"></span></h2>
+            <div class="toolbar">
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="agent" checked /> 住民</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="location" /> 場所</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="position" /> 役職</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="public_event" /> 公共イベント</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="road" /> 道路</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="bridge" /> 橋</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="mineral" /> 鉱脈</label>
+              <label class="muted"><input type="checkbox" class="nodeFilter" value="activity" /> 活動</label>
+            </div>
+          </div>
+          <div class="toolbar" style="margin-bottom:8px;font-size:12px;">
+            <span class="muted">エッジ:</span>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="AFFECTION" checked /> 好意/対立</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="RESPECT" checked /> 尊敬</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="COLLABORATED_WITH" checked /> 協力建築</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="LOCATED_AT" checked /> 現在地</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="MOVING_TO" checked /> 移動中</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="OWNS_HOME" /> 住居所有</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="HOLDS_POSITION" /> 役職</label>
+            <label class="muted"><input type="checkbox" class="edgeFilter" value="CONNECTED_TO" /> 道路接続</label>
+          </div>
+          <svg id="graphSvg" viewBox="0 0 900 540"></svg>
+          <div class="legend">
+            <span><span class="dot" style="background:#3b82f6"></span>住民</span>
+            <span><span class="dot" style="background:#10b981"></span>場所</span>
+            <span><span class="dot" style="background:#059669"></span>協力建築 (太線)</span>
+            <span><span class="dot" style="background:#fb7185"></span>好意(+)</span>
+            <span><span class="dot" style="background:#dc2626"></span>対立(-) 破線</span>
+            <span><span class="dot" style="background:#eab308"></span>尊敬</span>
+            <span><span class="dot" style="background:#d97706"></span>鉱脈</span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>選択ノード詳細（時点スナップショット）</h2>
+          <div id="nodeInspector" class="scroll-box muted">左のグラフからノードをクリックすると、その時点の属性とエッジを表示します。</div>
+        </div>
+      </div>
+    </section>
+    <!-- Tab 2: Agents -->
+    <section id="agentsTab" class="tab-panel">
+      <div class="split">
+        <div class="card">
+          <h2>住民一覧（選択時点の状態）</h2>
+          <div class="scroll-box">
+            <table id="agentsTable">
+              <thead><tr><th>名前</th><th>現在役職</th><th>預金</th><th>Vitality</th><th>充足度 (M/Mat/S/E)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>住民詳細</h2>
+          <div id="agentDetail" class="scroll-box muted">左の一覧から住民を選択してください。</div>
+        </div>
+      </div>
+    </section>
+    <!-- Tab 3: Locations / Positions / Public Events / Activities -->
+    <section id="worldTab" class="tab-panel">
+      <div class="split">
+        <div class="card">
+          <h2>場所（Public / Private Home）</h2>
+          <div id="locationsList" class="scroll-box"></div>
+        </div>
+        <div class="card">
+          <h2>役職（Positions）</h2>
+          <div id="positionsList" class="scroll-box"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>公共イベント &amp; 4種別アクティビティ履歴（≤ 選択時点）</h2>
+        <div id="eventsActivitiesList" class="scroll-box"></div>
+      </div>
+    </section>
+    <!-- Tab 4: Life Rewards & Social Evaluation -->
+    <section id="rewardsTab" class="tab-panel">
+      <div class="card">
+        <h2>年次 Life Reward（PageRank 社会評価 0.4 / 主観充足 0.4 / 経済 0.2 の z-score 統合）</h2>
+        <div id="rewardsTableWrap" class="scroll-box"></div>
+      </div>
+      <div class="card">
+        <h2>世界設定（最新設定・過去時点の設定ではありません）</h2>
+        <pre id="configPre" class="mono scroll-box" style="margin:0;"></pre>
+      </div>
+    </section>
+    <!-- Tab 5: Observer / God Mode -->
+    <section id="godTab" class="tab-panel">
+      <div class="split">
+        <div class="card">
+          <h2>観測者介入キュー作成（ワールド別分離）</h2>
+          <p class="muted" style="margin-top:0;">
+            現在のワールド <strong id="godWorldId" class="mono">-</strong> 専用の介入バッチを作成し、<code>pending_interventions.json</code> として保存します（次回 Colab 実行時の週境界で検証・適用）。
+          </p>
+          <div class="form-grid">
+            <label>
+              介入タイプ
+              <select id="godOpSelect">
+                <option value="set_param">パラメータ変更 (set_param)</option>
+                <option value="set_profile_update_preset">年次更新クリップ切替 (official / paper_b15)</option>
+                <option value="adjust_deposit">預金増減 (adjust_deposit)</option>
+                <option value="adjust_vitality">Vitality 増減 (adjust_vitality)</option>
+                <option value="adjust_fulfillment">充足度増減 (adjust_fulfillment)</option>
+                <option value="adjust_skills">スキル増減 (adjust_skills)</option>
+                <option value="move_location">施設座標を移動 (move_location)</option>
+                <option value="set_agent_location">住民の確定位置を設定 (set_agent_location)</option>
+                <option value="set_world_bounds">世界サイズを変更 (set_world_bounds)</option>
+                <option value="close_road">道路を閉鎖 (close_road)</option>
+                <option value="reopen_road">道路を再開通 (reopen_road)</option>
+                <option value="close_bridge">橋を閉鎖 (close_bridge)</option>
+                <option value="repair_bridge">橋を修復 (repair_bridge)</option>
+              </select>
+            </label>
+            <label id="godTargetWrap">対象パラメータ / 住民 / 施設<select id="godTargetSelect"></select></label>
+            <label id="godSubKeyWrap" style="display:none;">次元 / スキル名 / 移動先施設<input id="godSubKeyInput" type="text" placeholder="mood / creative_writing / loc:Central Park" /></label>
+            <label>設定値 / 増減値 / 座標 (x,y または w,h)<input id="godValueInput" type="text" placeholder="例: 0.12 / 500 / 320,180" /></label>
+            <label>理由メモ<input id="godReasonInput" type="text" placeholder="観測者メモ" /></label>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="primary" id="addOpBtn">キューに追加</button>
+            <button type="button" id="exportQueueBtn">pending_interventions.json をダウンロード</button>
+            <button type="button" class="danger" id="clearQueueBtn">このワールドのキューを空にする</button>
+          </div>
+          <div id="godError" class="status-msg err" style="display:none;margin-top:10px;"></div>
+          <h3 style="margin-top:14px;">保留中の操作（現ワールドのみ）</h3>
+          <div id="pendingOpsList" class="scroll-box muted">まだ操作がありません。</div>
+        </div>
+        <div class="card">
+          <h2>適用済み観測者監査ログ（最新まで・時点非連動）</h2>
+          <div id="auditLogWrap" class="scroll-box muted">監査ログはまだありません。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <!-- Modular viewer scripts (static GitHub Pages compatible, split-JSON lazy loader) -->
+  <script src="js/core.js"></script>
+  <script src="js/world_i18n_jp.js"></script>
+  <script src="js/graph_layout.js"></script>
+  <script src="js/graph_view.js"></script>
+  <script src="js/inspector_tabs.js"></script>
+  <script src="js/god_mode.js"></script>
+  <script src="js/world_interpolation.js"></script>
+  <script src="js/world_history.js"></script>
+  <script src="js/world_schematic.js"></script>
+  <script src="js/world_context.js"></script>
+  <script src="js/world_detail_panel.js"></script>
+  <script src="js/world_static_layer.js"></script>
+  <script src="js/world_atmosphere.js"></script>
+  <script src="js/world_speech_and_history.js"></script>
+  <script src="js/world_dynamic_layer.js"></script>
+  <script src="js/world_playback.js"></script>
+  <script src="js/world_renderer.js"></script>
+  <script src="js/web_loader.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

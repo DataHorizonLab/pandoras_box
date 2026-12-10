@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "format": "web_split_v1",
+  "worlds": [
+    {
+      "world_id": "frontier_valley_demo",
+      "world_name": "frontier_valley",
+      "latest_year": 2020,
+      "latest_week": 8,
+      "agent_count": 25,
+      "generated_at_utc": "2026-12-09T14:21:07.532605+00:00",
+      "meta_rel": "data/frontier_valley_demo/meta.json",
+      "weeks_dir_rel": "data/frontier_valley_demo/weeks"
+    }
+  ]
+}
