@@ -27,7 +27,7 @@
       "</div>" +
       (loc.built_by?.length ? '<div class="muted" style="margin-bottom:6px;">協力建築チーム: <strong>' + V.esc(loc.built_by.join(", ")) + "</strong></div>" : "") +
       (owner ? '<div class="muted" style="margin-bottom:6px;">所有者: <strong>' + V.esc(owner.name) + "</strong></div>" : "") +
-      '<p class="world-description">' + V.esc(loc.description || "説明なし") + "</p>" +
+      '<p class="world-description">' + V.esc(loc.description_ja || loc.description || "説明なし") + "</p>" +
       '<div class="world-subtitle">当日確定の活動参加者 (' + people.length + ")</div>" +
       (people.length ? agentButtons(people.map(p => p.a.name)) : '<div class="muted">この日の確定滞在記録なし</div>') +
       (ghosts.length ? '<div class="world-subtitle">最終確認地点がこの場所の住民 (' + ghosts.length + ")</div>" + agentButtons(ghosts.map(p => p.a.name)) : "") +
@@ -80,7 +80,7 @@
       (p.scheduledActs.length
         ? '<div class="world-subtitle">当日の予定のみ (schedule.jsonl)</div>' + p.scheduledActs.map(a => '<div class="world-feed-item" style="border-left-color:#f59e0b;border-style:dashed;">' + V.esc(a.activity_name || a.id) + '<span class="muted">予定 · ' + V.esc(a.location || "場所未定") + "</span></div>").join("")
         : "") +
-      '<div class="world-subtitle">プロフィール（選択週終了時点）</div><div class="world-description">' + V.esc(person.brief_introduction || "") + "</div>" +
+      '<div class="world-subtitle">プロフィール（選択週終了時点）</div><div class="world-description">' + V.esc((V.state.agentByName.get(person.name)?.brief_introduction_ja) || person.brief_introduction || "") + "</div>" +
       '<div class="world-controls" style="margin-top:12px">' +
         '<button id="worldToAgent" type="button">人格・才能・日記を見る</button>' +
         '<button id="worldToGraph" type="button">Graphで見る</button>' +

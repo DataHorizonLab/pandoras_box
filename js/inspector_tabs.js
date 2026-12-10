@@ -72,7 +72,7 @@
 
     box.innerHTML =
       "<h3>" + V.esc(node.name) + ' <span class="badge">' + V.esc(jp.gender ? jp.gender(node.gender || "-") : (node.gender || "-")) + " / 年齢 " + V.esc(node.age ?? "-") + "</span></h3>" +
-      '<p class="muted">' + V.esc(node.brief_introduction || "") + "</p>" +
+      '<p class="muted">' + V.esc((rawAgent && rawAgent.brief_introduction_ja) || node.brief_introduction || "") + "</p>" +
       "<p><strong>役職:</strong> " + V.esc(jp.position ? jp.position(node.position_name || "-") : (node.position_name || "-")) + "（週収: " + V.esc(node.weekly_income ?? 0) + " / 預金: " + V.esc(st.deposit ?? 0) + "）</p>" +
       "<h3>充足度 &amp; 活力 (0-100)</h3>" +
       V.renderBarRows(jp.mapMetricKeys ? jp.mapMetricKeys({ vitality: st.vitality, ...(st.fulfillment || {}) }) : { vitality: st.vitality, ...(st.fulfillment || {}) }, 100) +
@@ -111,7 +111,7 @@
               durTxt + qualTxt +
               (typeof l.x === "number" ? ' <span class="mono muted">' + V.esc(V.fmtCoord(l.x, l.y)) + "</span>" : "") +
               (Array.isArray(sl.built_by) && sl.built_by.length ? '<div class="muted">協力建築: ' + V.esc(sl.built_by.join(", ")) + "</div>" : "") +
-              '<div class="muted">' + V.esc(l.description || "") + "</div></div>";
+              '<div class="muted">' + V.esc(sl.description_ja || l.description || "") + "</div></div>";
           }).join("")
         : '<span class="muted">場所データなし</span>';
     }

@@ -120,6 +120,15 @@
   const LOCATION_PHRASE_MAP = [
     [/^home\//i, "自宅："],
     [/^loc:/i, ""],
+    [/Campfire Clearing/gi, "焚き火の野営広場"],
+    [/Crude Shelter/gi, "掘っ立て小屋"],
+    [/Timber House/gi, "木造家屋"],
+    [/Stone-Foundation House/gi, "石基礎の家"],
+    [/Bivouac/gi, "野営地"],
+    [/Stockpile/gi, "資材置場"],
+    [/Workbench/gi, "作業場"],
+    [/Stone Well|Well/gi, "井戸"],
+    [/Village Garden|Garden/gi, "共同菜園"],
     [/Stone Foundation for New Workshop/gi, "新工房の石基礎"],
     [/Stone Foundation for Riverside Workshop/gi, "川辺工房の石基礎"],
     [/Stone Foundation for New Tavern/gi, "新酒場の石基礎"],
@@ -156,6 +165,15 @@
   ];
 
   const POSITION_PHRASE_MAP = [
+    [/Camp\/Pioneer/gi, "開拓団 / 開拓者"],
+    [/Settlement\/Water Keeper/gi, "集落 / 水守"],
+    [/Settlement\/Toolmaker/gi, "集落 / 道具職人"],
+    [/Settlement\/Carpenter/gi, "集落 / 大工"],
+    [/Settlement\/Blacksmith/gi, "集落 / 鍛冶師"],
+    [/Settlement\/Grower/gi, "集落 / 農夫"],
+    [/Settlement\/Provisioner/gi, "集落 / 物資管理"],
+    [/Settlement\/Healer/gi, "集落 / 治療師"],
+    [/Settlement\/Innkeeper/gi, "集落 / 宿・酒場主"],
     [/Silverbrook Valley Builders Guild\//gi, "銀渓谷 建築ギルド / "],
     [/Silverbrook Valley Smiths Guild\//gi, "銀渓谷 鍛冶ギルド / "],
     [/Silverbrook Valley Scholars Guild\//gi, "銀渓谷 学者ギルド / "],

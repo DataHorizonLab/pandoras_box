@@ -1,7 +1,17 @@
-{
+﻿{
   "schema_version": 2,
   "format": "web_split_v1",
   "worlds": [
+    {
+      "world_id": "genesis_valley",
+      "world_name": "genesis_valley",
+      "latest_year": 2020,
+      "latest_week": 12,
+      "agent_count": 10,
+      "generated_at_utc": "2026-12-10T22:42:11.204568+00:00",
+      "meta_rel": "data/genesis_valley/meta.json",
+      "weeks_dir_rel": "data/genesis_valley/weeks"
+    },
     {
       "world_id": "frontier_valley_demo",
       "world_name": "frontier_valley",

@@ -24,6 +24,7 @@
     wood: { border: "#6e4e35", fill: "#b88c5e" },
     gravel: { border: "#998b6c", fill: "#d2c5a5" },
     dirt: { border: "#a89870", fill: "#dccba4" },
+    trail: { border: "#9a825c", fill: "#cbb68d" },
     grass: { border: "#859960", fill: "#b5c48a" },
   };
 
@@ -103,15 +104,22 @@
     const h = num(loc.height, 60);
     const home = loc.kind === "private";
     const name = String(loc.name || "");
-    const kind = String(loc.asset_key || loc.visual_type || "");
-    const park = kind === "park" || (!kind && /park|garden|公園|庭園/i.test(name));
-    const cafe = kind === "cafe" || (!kind && /cafe|inn|tavern|カフェ|宿/i.test(name));
+    const kind = String(loc.asset_key || loc.visual_type || "").toLowerCase();
+    const isRuined = loc.status === "ruined";
+    const park = kind === "park" || kind === "garden" || (!kind && /park|garden|公園|庭園|菜園/i.test(name));
+    const cafe = kind === "cafe" || (!kind && /cafe|inn|tavern|カフェ|宿|酒場/i.test(name));
     const library = kind === "library" || (!kind && /library|school|図書|学校/i.test(name));
     const colors = ["#a65e45", "#b9804e", "#64828a", "#9d7652", "#84698c"];
-    const roof = home ? colors[hashArt(loc.id) % colors.length] : cafe ? "#a65e45" : library ? "#657d9b" : "#8c7452";
-    let s = `<g transform="translate(${loc.x} ${loc.y}) scale(${w / 120} ${h / 84})" pointer-events="none">`;
-    s += `<rect x="-60" y="-42" width="120" height="84" rx="9" fill="${park ? "#8da861" : "#c6bf96"}" opacity=".72"/><rect x="-58" y="-40" width="116" height="80" rx="8" fill="none" stroke="#e3d8b6" stroke-width="1.6"/>`;
-    if (park) {
+    const roof = kind === "crude_shelter" ? "#8b7355" : home ? colors[hashArt(loc.id) % colors.length] : cafe ? "#a65e45" : library ? "#657d9b" : "#8c7452";
+    let s = `<g transform="translate(${loc.x} ${loc.y}) scale(${w / 120} ${h / 84})" pointer-events="none" opacity="${isRuined ? ".58" : "1"}">`;
+    s += `<rect x="-60" y="-42" width="120" height="84" rx="9" fill="${park ? "#8da861" : kind === "clearing" ? "#b9a67d" : "#c6bf96"}" opacity=".72"/><rect x="-58" y="-40" width="116" height="80" rx="8" fill="none" stroke="#e3d8b6" stroke-width="1.6"/>`;
+    if (kind === "clearing") {
+      s += '<circle cx="0" cy="2" r="14" fill="#7c6f5b" stroke="#4b4236" stroke-width="1.5"/><circle cx="0" cy="2" r="8" fill="#f97316"/><circle cx="0" cy="1" r="4" fill="#fde047"/><rect x="-34" y="-6" width="14" height="5" rx="2" fill="#8b5e3c"/><rect x="20" y="-6" width="14" height="5" rx="2" fill="#8b5e3c"/>';
+    } else if (kind === "bivouac") {
+      s += '<polygon points="-24,14 0,-14 24,14" fill="#c7b28a" stroke="#7c6747" stroke-width="1.6"/><line x1="0" y1="-14" x2="0" y2="14" stroke="#6b5335" stroke-width="1.4"/>';
+    } else if (kind === "well") {
+      s += '<circle cx="0" cy="0" r="18" fill="#9ca3af" stroke="#4b5563" stroke-width="2"/><circle cx="0" cy="0" r="11" fill="#38bdf8"/><path d="M-16,-14 L0,-26 L16,-14" fill="none" stroke="#78350f" stroke-width="2.5"/>';
+    } else if (park) {
       s += '<path d="M-55 13 Q-20 4 0 10T55 -8" fill="none" stroke="#c9ba93" stroke-width="12" stroke-linecap="round"/><ellipse cx="7" cy="-4" rx="19" ry="12" fill="#d9d5bc" stroke="#aea88e" stroke-width="2"/><ellipse cx="7" cy="-4" rx="14" ry="8" fill="#77b1be"/><path d="M2 -6q5 -4 10 0" stroke="#d3e9de" fill="none" stroke-width="1.5"/>';
       s += treeArt(-42, -12, 0.75) + treeArt(-21, -21, 0.65) + treeArt(43, -13, 0.75) + treeArt(35, 28, 0.52) + treeArt(-43, 28, 0.5);
       s += '<path d="M-15 22h14m28 -48h14" stroke="#9d754f" stroke-width="4" stroke-linecap="round"/><path d="M-15 24h14m28 -48h14" stroke="#624d37" stroke-width="1.4"/>';

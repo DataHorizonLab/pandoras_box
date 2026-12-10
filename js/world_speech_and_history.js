@@ -55,7 +55,7 @@
       if (drawn >= 8) break;
       const pos = speakerCoords.get(speaker);
       if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
-      const meta = KIND_META[item.kind] || KIND_META.solo;
+      const meta = item.category === "report" ? { icon: "📋", label: "活動記録", bg: "#f1f5f9", stroke: "#475569" } : (KIND_META[item.kind] || KIND_META.solo);
       const dispText = item.text_ja || (V.jp ? V.jp.dialogueText(item.text, item.kind) : item.text);
       const snippet = truncateLine(dispText, 24);
       const bx = pos.x;
@@ -86,7 +86,7 @@
     }
     const maxItems = 30;
     const rows = list.slice(0, maxItems).map(item => {
-      const meta = KIND_META[item.kind] || KIND_META.solo;
+      const meta = item.category === "report" ? { icon: "📋", label: "活動記録", bg: "#f1f5f9", stroke: "#475569" } : (KIND_META[item.kind] || KIND_META.solo);
       const toTxt = item.listeners && item.listeners.length ? " → " + item.listeners.join("・") : "";
       const locTxt = item.location ? " · " + (V.jp ? V.jp.location(item.location) : item.location) : "";
       const bodyTxt = item.text_ja || (V.jp ? V.jp.dialogueText(item.text, item.kind) : item.text);
@@ -147,15 +147,30 @@
     const records = (bundle.memory_archive || []).filter(r => Number(r.year || 0) <= maxY);
     const env = (bundle.spatial && bundle.spatial.latest && bundle.spatial.latest.environment) || {};
     const lcReg = env.lifecycle_registry || {};
+    const lifeProcs = env.life_processes || [];
+    const activeProcs = lifeProcs.filter(p => p.status === "active");
     const wellbeingBar =
       '<div class="pill-list" style="margin:6px 0 10px;">' +
       '<span class="pill">平均睡眠の質: ' + attr(env.avg_sleep_quality ?? "-") + "</span>" +
       '<span class="pill">世帯(結婚): ' + attr((lcReg.marriages || []).length) + "組</span>" +
       '<span class="pill">次世代(出生): ' + attr((lcReg.children || []).length) + "人</span>" +
-      '<span class="pill">引退: ' + attr((lcReg.retired || []).length) + "人</span>" +
+      '<span class="pill">進行中ライフ: ' + attr(activeProcs.length) + "件</span>" +
+      '<span class="pill">食料備蓄: ' + attr(env.food_stock ?? 0) + "</span>" +
       '<span class="pill">環境警告: ' + attr((env.active_hazards || []).length) + "件</span></div>";
 
-    let html = wellbeingBar + '<h3 style="margin-top:6px;">年の層（年次地層アーカイブ: ' + years.length + "年）</h3>";
+    let procHtml = "";
+    if (lifeProcs.length) {
+      procHtml = '<h3 style="margin-top:6px;">進行中・最近のライフプロセス（リアル週単位: ' + lifeProcs.length + "件）</h3>" +
+        "<table><thead><tr><th>種別</th><th>段階</th><th>対象</th><th>進捗（週）</th><th>場所/備考</th></tr></thead><tbody>" +
+        lifeProcs.slice(-12).reverse().map(p => {
+          const badgeCls = p.status === "completed" ? "ok" : "warn";
+          return "<tr><td><strong>" + attr(p.label_ja || p.kind) + '</strong></td><td><span class="badge ' + badgeCls + '">' + attr(p.stage_ja || p.stage) + "</span></td>" +
+            "<td>" + attr((p.actors || []).join("・") || "集落全体") + '</td><td class="mono">' + attr(p.elapsed_weeks) + " / " + attr(p.duration_weeks) + "週</td>" +
+            '<td class="muted">' + attr(p.venue || (p.heavy_labor_allowed === false ? "重労働制限中" : "-")) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }
+
+    let html = wellbeingBar + procHtml + '<h3 style="margin-top:6px;">年の層（年次地層アーカイブ: ' + years.length + "年）</h3>";
     if (years.length) {
       html +=
         "<table><thead><tr><th>年</th><th>住民</th><th>施設</th><th>完了建築</th><th>Graph</th><th>気候</th><th>圧縮ファイル</th></tr></thead><tbody>" +
