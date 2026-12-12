@@ -6,7 +6,7 @@
   const C = V.worldContext;
   const A = V.worldStaticArt;
   const { worldShort } = C;
-  const { num, hashArt, treeArt, brushArt, mineralArt, durabilityBarMarkup, buildingArt } = A;
+  const { num, hashArt, smoothCurvePath, waterPalette, treeArt, brushArt, mineralArt, durabilityBarMarkup, buildingArt } = A;
   const attr = V.esc;
 
   const TERRAIN_COLORS = {
@@ -69,35 +69,42 @@
     }
     for (const f of list("water")) {
       const p = pts(f?.polygon);
+      const isSea = f?.kind === "sea";
       const isLake = f?.kind === "lake";
       const isCanal = f?.kind === "canal";
       const isSpring = f?.kind === "headwater_stream" || f?.kind === "spring";
+      const pal = waterPalette(f, waterScale);
+      const q = String(f?.water_quality || "fresh");
       if (p && f.polygon.length >= 3) {
-        s += `<polygon points="${p}" fill="${isLake ? "#67adc2" : "#78b4c5"}" stroke="${isLake ? "#cfc096" : "#5f9aaa"}" stroke-width="${isLake ? 8 : 2}" stroke-linejoin="round"/>`;
-        if (isLake && Number.isFinite(f.cx)) {
-          s += `<ellipse cx="${f.cx}" cy="${f.cy}" rx="${(num(f.rx, 100) * 0.62).toFixed(1)}" ry="${(num(f.ry, 70) * 0.56).toFixed(1)}" fill="#4e94ac" opacity=".55"/><path d="M${f.cx - 48} ${f.cy - 12}q16-6 32 0M${f.cx + 4} ${f.cy + 18}q18-6 36 0" fill="none" stroke="#d5f3fa" stroke-width="2" opacity=".55" stroke-linecap="round"/><text x="${f.cx}" y="${f.cy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f3d4c" stroke="#d9f3fa" stroke-width="2.5" paint-order="stroke">自然の湖</text>`;
+        s += `<polygon points="${p}" fill="${pal.fill}" stroke="${isSea ? pal.edge : isLake ? "#cfc096" : pal.edge}" stroke-width="${isSea ? 18 : isLake ? 8 : 2}" stroke-linejoin="round"/>`;
+        if (isSea) {
+          s += `<path d="M980,860q45-16 90-8t95-22M1120,790q40-18 85-10t80-28" fill="none" stroke="${pal.foam}" stroke-width="2.4" opacity=".62" stroke-linecap="round"/><text x="1220" y="838" text-anchor="middle" font-size="13" font-weight="700" fill="#eef9fc" stroke="#1e4c63" stroke-width="3" paint-order="stroke">海・入り江</text>`;
+        } else if (isLake && Number.isFinite(f.cx)) {
+          const lTag = q === "foul" ? "自然の湖（腐敗・アオコ）" : q === "stagnant" ? "自然の湖（淀み）" : "自然の湖";
+          s += `<ellipse cx="${f.cx}" cy="${f.cy}" rx="${(num(f.rx, 100) * 0.62).toFixed(1)}" ry="${(num(f.ry, 70) * 0.56).toFixed(1)}" fill="${pal.deep}" opacity=".55"/><path d="M${f.cx - 42} ${f.cy - 10}q15-6 30 0M${f.cx + 4} ${f.cy + 16}q16-6 32 0" fill="none" stroke="${pal.foam}" stroke-width="2" opacity=".55" stroke-linecap="round"/><text x="${f.cx}" y="${f.cy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f3d4c" stroke="#d9f3fa" stroke-width="2.5" paint-order="stroke">${lTag}</text>`;
         }
-      } else {
-        const line = pts(f?.points);
-        if (line && f.points.length >= 2) {
-          const w = Math.max(2, num(f.width, isCanal ? 9.5 : 18) * (isCanal ? 1.0 : waterScale));
-          s += `<polyline points="${line}" fill="none" stroke="${isCanal ? "#7b705b" : "#5f9aaa"}" stroke-width="${(w + 4).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
-          s += `<polyline points="${line}" fill="none" stroke="${isCanal ? "#4ea8c8" : waterScale >= 1.4 ? "#5da4ba" : "#7dc1d3"}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
-          s += `<polyline points="${line}" fill="none" stroke="#d4f4fc" stroke-opacity=".55" stroke-width="2" stroke-dasharray="8 12" stroke-linecap="round"/>`;
-          if (isSpring && Array.isArray(f.source_point)) {
-            s += `<circle cx="${f.source_point[0]}" cy="${f.source_point[1]}" r="12" fill="#59b5d1" stroke="#d8f5fc" stroke-width="2.2"/><text x="${f.source_point[0] + 18}" y="${f.source_point[1] - 8}" font-size="10.5" font-weight="700" fill="#134e5e" stroke="#eef8fb" stroke-width="2.6" paint-order="stroke">山の湧水・上流</text>`;
-          }
+      } else if (Array.isArray(f?.points) && f.points.length >= 2 && f.points.every(isPoint)) {
+        const dPath = smoothCurvePath(f.points);
+        const w = Math.max(2, num(f.width, isCanal ? 9.5 : 16) * (isCanal ? 1.0 : waterScale));
+        s += `<path d="${dPath}" fill="none" stroke="${pal.edge}" stroke-width="${(w + 4).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        s += `<path d="${dPath}" fill="none" stroke="${pal.fill}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        s += `<path d="${dPath}" fill="none" stroke="${pal.foam}" stroke-opacity=".55" stroke-width="2" stroke-dasharray="8 12" stroke-linecap="round"/>`;
+        if (isSpring && Array.isArray(f.source_point)) {
+          s += `<circle cx="${f.source_point[0]}" cy="${f.source_point[1]}" r="12" fill="#59b5d1" stroke="#d8f5fc" stroke-width="2.2"/><text x="${f.source_point[0] + 18}" y="${f.source_point[1] - 8}" font-size="10.5" font-weight="700" fill="#134e5e" stroke="#eef8fb" stroke-width="2.6" paint-order="stroke">山の湧水・渓流</text>`;
+        } else if (isCanal && (q === "stagnant" || q === "foul")) {
+          const mid = f.points[Math.floor(f.points.length / 2)];
+          s += `<text x="${mid[0]}" y="${mid[1] - 10}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fef3c7" stroke="#713f12" stroke-width="2.6" paint-order="stroke">${q === "foul" ? "用水路（腐敗）" : "用水路（淀み）"}</text>`;
         }
       }
     }
     for (const f of list("roads")) {
-      const line = pts(f?.points);
-      if (line && f.points.length >= 2) {
+      if (Array.isArray(f?.points) && f.points.length >= 2 && f.points.every(isPoint)) {
+        const dPath = smoothCurvePath(f.points);
         const w = Math.max(2, num(f.width, 10));
         const st = ROAD_STYLES[f.surface] || ROAD_STYLES.dirt;
         const closed = f.passable === false || num(f.durability, 100) <= 0;
-        s += `<polyline points="${line}" fill="none" stroke="${closed ? "#991b1b" : st.border}" stroke-width="${w + 3}" stroke-linejoin="round" stroke-linecap="round"/>`;
-        s += `<polyline points="${line}" fill="none" stroke="${closed ? "#fca5a5" : st.fill}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${closed ? 'stroke-dasharray="6 5"' : ""}/>`;
+        s += `<path d="${dPath}" fill="none" stroke="${closed ? "#991b1b" : st.border}" stroke-width="${w + 3}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        s += `<path d="${dPath}" fill="none" stroke="${closed ? "#fca5a5" : st.fill}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${closed ? 'stroke-dasharray="6 5"' : ""}/>`;
       }
     }
     for (const br of list("bridges")) {

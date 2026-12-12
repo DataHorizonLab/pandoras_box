@@ -62,6 +62,7 @@
   const PROJECT_TYPE_JP = {
     build_structure: "新築",
     dig_canal: "用水路・導水路開削",
+    dredge_canal: "水路浚渫・排水整備",
     repair_structure: "建物修繕",
     repair_bridge: "橋修繕",
     upgrade_road: "道路改修",
@@ -161,6 +162,8 @@
     [/Branch Lean-To/gi, "枝の差し掛け小屋"],
     [/Mirror Lake/gi, "自然の湖"],
     [/Mountain Spring/gi, "山の湧水"],
+    [/Lower Outflow River/gi, "下流河川"],
+    [/Eastern Bay & Sea/gi, "海・入り江"],
     [/Canal/gi, "用水路"],
     [/Bakery/gi, "パン屋"],
     [/Tavern/gi, "酒場"],
