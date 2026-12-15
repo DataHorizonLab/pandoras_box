@@ -57,25 +57,28 @@
     return height + folds * (1 + Math.max(height, 0) * .035);
   }
 
-  function grid(bounds) {
+  function grid(bounds, chunks) {
     const { w, h, minX, minY } = bounds;
-    const step = Math.max(w, h) / 384;
-    const [nx, ny] = [w, h].map(size => Math.max(2, Math.ceil(size / step)));
-    const [dx, dy] = [w / nx, h / ny];
+    const step = chunks ? 10 : Math.max(w, h) / 384;
+    const [nx, ny] = [w, h].map(size => Math.max(chunks ? 1 : 2, Math.ceil(size / step)));
+    const [dx, dy] = chunks ? [step, step] : [w / nx, h / ny];
     const geometry = new T.PlaneGeometry(w, h, nx, ny).rotateX(-Math.PI / 2);
     const pos = geometry.attributes.position;
+    const axis = (n, length, delta) => Math.min(length, n * delta);
+    const index = (p, count, length, delta) => !chunks || p <= (count - 1) * delta ? p / delta
+      : count - (length - p) / (length - (count - 1) * delta);
     function each(x, y, width, height, visit) {
       const i0 = Math.max(0, Math.ceil((x - minX) / dx));
       const j0 = Math.max(0, Math.ceil((y - minY) / dy));
-      const endX = Math.min(nx, (x + width - minX) / dx + 1e-6);
-      const endY = Math.min(ny, (y + height - minY) / dy + 1e-6);
+      const endX = Math.min(nx, index(x + width - minX, nx, w, dx) + 1e-6);
+      const endY = Math.min(ny, index(y + height - minY, ny, h, dy) + 1e-6);
       for (let j = j0; j <= endY; j++) {
-        for (let i = i0; i <= endX; i++) visit(j * (nx + 1) + i, minX + i * dx, minY + j * dy);
+        for (let i = i0; i <= endX; i++) visit(j * (nx + 1) + i, minX + axis(i, w, dx), minY + axis(j, h, dy));
       }
     }
     function sampleHeight(x, y) {
-      const u = clamp((x - minX) / dx, 0, nx);
-      const v = clamp((y - minY) / dy, 0, ny);
+      const u = clamp(index(x - minX, nx, w, dx), 0, nx);
+      const v = clamp(index(y - minY, ny, h, dy), 0, ny);
       const i = Math.min(nx - 1, Math.floor(u));
       const j = Math.min(ny - 1, Math.floor(v));
       const k = j * (nx + 1) + i;
@@ -86,7 +89,7 @@
       return a + b <= 1 ? pos.getY(k) * (1 - a - b) + right * a + below * b
         : pos.getY(k + nx + 2) * (a + b - 1) + right * (1 - b) + below * (1 - a);
     }
-    return { geometry, pos, step, each, sampleHeight };
+    return { geometry, pos, nx, ny, step, each, sampleHeight };
   }
 
   function channels(field, features) {
@@ -110,43 +113,10 @@
     return depth;
   }
 
-  function ground(bounds) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 128;
-    const pen = canvas.getContext("2d");
-    let state = 781;
-    function random() {
-      state = Math.imul(state, 1664525) + 1013904223;
-      return (state >>> 0) / 4294967296;
-    }
-    function dab(x, y, w, h, color) {
-      pen.fillStyle = color;
-      pen.fillRect(x, y, w, h);
-    }
-    dab(0, 0, 128, 128, "#fffdf6");
-    for (let i = 0; i < 1200; i++) {
-      const x = Math.floor(random() * 128);
-      const y = Math.floor(random() * 128);
-      dab(x, y, 1 + i % 2, 1, i % 3 ? "#eee5cd" : "#dccfb5");
-      if (i % 12) continue;
-      dab(x - 2, y, 6, 2, "#d2e6bc");
-      dab(x, y - 2, 1, 3, "#a8c399");
-      dab(x + 1, y - 1, 1, 1, "#bed993");
-      dab(x - 2, y - 1, 1, 1, "#bed993");
-      if (i % 84 === 0) dab(x, y - 3, 2, 2, i % 8 ? "#ffb9dc" : "#fff38a");
-    }
-    const map = new T.CanvasTexture(canvas);
-    map.magFilter = map.minFilter = T.NearestFilter;
-    map.wrapS = map.wrapT = T.RepeatWrapping;
-    map.repeat.set(bounds.w / 128, bounds.h / 128);
-    map.generateMipmaps = false;
-    return map;
-  }
-
-  H.buildTerrain = (group, ctx, bounds, features) => {
+  H.buildTerrain = (group, ctx, bounds, features, chunks) => {
     const layers = ctx.spSnap.layers || {};
     const zones = (layers.terrain || []).filter(z => z && (!z.polygon || H.path(z.polygon)));
-    const field = grid(bounds);
+    const field = grid(bounds, chunks);
     const { geometry, pos, each, sampleHeight } = field;
     const wet = channels(field, features.filter(f => f.water));
     const road = channels(field, features.filter(f => !f.water));
@@ -155,11 +125,17 @@
     const sand = new T.Color(P.sand);
     const all = visit => each(bounds.minX, bounds.minY, bounds.w, bounds.h, visit);
     all((k, x, y) => {
-      const h = relief(zones, x, y, tint);
+      if (chunks) {
+        pos.setXYZ(k, x - bounds.minX - bounds.w / 2, 0, y - bounds.minY - bounds.h / 2);
+        geometry.attributes.uv.setXY(k, (x - bounds.minX) / bounds.w, 1 - (y - bounds.minY) / bounds.h);
+      }
+      let h = relief(zones, x, y, tint);
+      if (chunks) h = H.biomeGround(chunks.regions, x, y, h, tint);
       const carve = wet[k] * (4.5 + Math.min(14, Math.max(0, h) * .14));
       pos.setY(k, h - carve - road[k] * .8);
       const patch = .12 * Math.sin(x * .027 + Math.cos(y * .017)) * Math.cos(y * .033);
-      tint.lerp(sand, wet[k] * .85).multiplyScalar(.9 + patch + H.hash(k + ":grass") * .2);
+      const noise = chunks ? (Math.imul(k, 2654435761) >>> 0) / 4294967296 : H.hash(k + ":grass");
+      tint.lerp(sand, wet[k] * .85).multiplyScalar(.9 + patch + noise * .2);
       colors.setXYZ(k, tint.r, tint.g, tint.b);
     });
     for (const tree of layers.forests || []) {
@@ -214,8 +190,11 @@
       colors.setXYZ(k, colors.getX(k) * ao, colors.getY(k) * ao, colors.getZ(k) * ao);
     });
     geometry.setAttribute("color", colors);
-    const land = H.mesh(group, geometry, new T.MeshStandardMaterial({ map: ground(bounds), roughness: .92,
-      vertexColors: true, flatShading: true }));
+    if (chunks) {
+      chunks.build(group, field);
+      return sampleHeight;
+    }
+    const land = H.mesh(group, geometry, H.groundMaterial(bounds));
     land.castShadow = false;
     return sampleHeight;
   };

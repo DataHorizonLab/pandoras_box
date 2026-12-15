@@ -8,7 +8,9 @@
 
   function round(g, color, x, y, z, r, h, bottom = r) {
     const geometry = new T.CylinderGeometry(r, bottom, h, 12);
-    const mesh = H.mesh(g, geometry, new T.MeshStandardMaterial({ color }));
+    const finish = color === clear || color === iron ? new T.MeshStandardMaterial({ color }) :
+      H.propFinish(color, color === wood ? "bark" : undefined);
+    const mesh = H.mesh(g, geometry, finish);
     mesh.position.set(x, y, z);
     return mesh;
   }

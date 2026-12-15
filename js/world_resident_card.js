@@ -108,7 +108,8 @@
       '<div class="world-subtitle">体調・サバイバル（個人実測）</div>' +
       '<div class="world-detail-grid">' +
       '<div class="world-detail-stat"><span class="muted">体力 (Vitality)</span><strong>' + V.esc(health.vitality ?? "—") + "</strong></div>" +
-      '<div class="world-detail-stat"><span class="muted">水分 / 栄養</span><strong>' + V.esc(fmtPctOrDash(health.hydration)) + " / " + V.esc(fmtPctOrDash(health.nutrition)) + "</strong></div>" +
+      (Number.isFinite(health.hydration) || Number.isFinite(health.nutrition) ? "" :
+        '<div class="world-detail-stat"><span class="muted">水分 / 栄養</span><strong>' + V.esc(fmtPctOrDash(health.hydration)) + " / " + V.esc(fmtPctOrDash(health.nutrition)) + "</strong></div>") +
       '<div class="world-detail-stat"><span class="muted">睡眠の質</span><strong>' + V.esc(fmtPctOrDash(health.sleep_quality)) + "</strong></div>" +
       '<div class="world-detail-stat"><span class="muted">住居状態</span><strong>' + V.esc(shelter) + "</strong></div>" +
       '<div class="world-detail-stat"><span class="muted">水系疾患</span>' + illBadge + "</div>" +
@@ -176,6 +177,7 @@
     return (
       '<div class="world-subtitle">装備（服装・道具・防具）</div>' +
       buildEquipmentHtml(eq) +
+      V.humanGauges(detail, spAgent, ctx) +
       buildHealthHtml(detail?.health || null, detail?.settlement_context || null) +
       buildMentalHtml(detail?.mental || null, person.name, ctx) +
       buildScheduleHtml(detail)

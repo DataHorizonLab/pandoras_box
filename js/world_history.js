@@ -170,12 +170,23 @@
     };
   }
 
+  const projectedSnapshots = new WeakMap();
+  function spatialWithBounds(recorded, coordinates) {
+    if (!recorded || recorded.coordinate_system?.bounds || !coordinates?.bounds) return recorded;
+    if (projectedSnapshots.get(recorded)?.coordinate_system !== coordinates) {
+      projectedSnapshots.set(recorded, { ...recorded, coordinate_system: coordinates });
+    }
+    return projectedSnapshots.get(recorded);
+  }
+
   function projectWorldState(day, minuteOfDay) {
     const g = V.currentGraph();
     const yw = V.currentYW();
     const nodes = g.nodes || [];
     const edges = g.edges || [];
-    const spSnap = worldSpatialSnapshot(yw, day);
+    const recorded = worldSpatialSnapshot(yw, day);
+    const coordinates = V.state.bundle?.spatial?.coordinate_system;
+    const spSnap = spatialWithBounds(recorded, coordinates);
     const hasSpatial = Boolean(spSnap && spSnap.coordinate_system && spSnap.locations);
     const locs = extractLocations(nodes, spSnap, hasSpatial);
     const agents = nodes

@@ -22,7 +22,7 @@
     return mesh;
   };
   H.box = (parent, color, w, h, d, x, y, z) => {
-    const material = color.isMaterial ? color : new T.MeshStandardMaterial({ color });
+    const material = color.isMaterial ? color : H.propFinish(color);
     const mesh = H.mesh(parent, new T.BoxGeometry(w, h, d), material);
     mesh.position.set(x, y, z);
     return mesh;

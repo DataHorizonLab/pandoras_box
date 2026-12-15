@@ -21,13 +21,18 @@
   const COMPOSITE = `
     uniform sampler2D bloom;
     uniform float focus;
+    uniform float heat;
+    uniform float clock;
     vec3 effect(vec2 uv) {
-      float edge = smoothstep(.24,.94,abs(uv.y-focus)/max(.2,uv.y < focus ? focus : 1.-focus));
-      vec2 d = pixel * edge * 1.65;
+      uv.x += heat * pixel.x * sin(uv.y * 170. + clock * 4.) * sin(uv.x * 38. + clock) * 1.8;
+      float edge = smoothstep(.34,.96,abs(uv.y-focus)/max(.2,uv.y < focus ? focus : 1.-focus));
+      vec2 d = pixel * edge * 2.45;
       vec3 c = texture2D(source,uv).rgb * .4;
       c += .15 * (texture2D(source,uv+d).rgb + texture2D(source,uv-d).rgb
         + texture2D(source,uv+vec2(d.x,-d.y)).rgb + texture2D(source,uv+vec2(-d.x,d.y)).rgb);
-      c += texture2D(bloom,uv).rgb * vec3(.17,.125,.073);
+      float shade = 1. - smoothstep(.035,.36,dot(c,vec3(.2126,.7152,.0722)));
+      c *= mix(vec3(1.035),vec3(.94,.89,.88),shade);
+      c += texture2D(bloom,uv).rgb * vec3(.195,.144,.086);
       vec2 v = uv - .5;
       return c * (1. - dot(v,v) * vec3(.36,.49,.62));
     }`;
@@ -36,6 +41,7 @@
     return new T.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { source: { value: null }, pixel: { value: new T.Vector2() },
+        heat: { value: 0 }, clock: { value: 0 },
         bloom: { value: null }, focus: { value: .5 } },
       vertexShader: `
         varying vec2 coord;
@@ -107,6 +113,9 @@
           if (!this.targets.length) this.resize();
           r.setRenderTarget(this.targets[0]);
           r.render(core.scene, core.camera);
+          const uniforms = this.passes[2].uniforms;
+          uniforms.heat.value = core.skyFx?.weather === "heatwave" ? 1 : 0;
+          uniforms.clock.value = core.skyFx?.uniforms?.time.value || 0;
           this.composite(core.shift);
           return;
         } catch (error) {

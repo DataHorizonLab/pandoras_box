@@ -24,7 +24,7 @@
     return node;
   }
 
-  V.hd2d.cameraHud = (host, mode) => {
+  V.hd2d.cameraHud = (host, mode, updateVision = () => {}) => {
     const hud = element(host, "div", "hd-cam-hud");
     const bar = element(hud, "div", "hd-presets");
     const pad = element(hud, "div", "hd-pad");
@@ -66,6 +66,13 @@
       indoor.setAttribute("aria-pressed", String(ui.cutaway));
       mode.refreshCutaway();
     };
+    const vision = button(bar, "👁 視界", "住民の視界を表示（水色は視界内、金色は視界外の知人）");
+    vision.className = "hd-vision";
+    vision.onclick = () => {
+      ui.visionOverlay = !ui.visionOverlay;
+      updateVision();
+      vision.setAttribute("aria-pressed", String(ui.visionOverlay));
+    };
     function stop() {
       held = null;
     }
@@ -97,9 +104,13 @@
     };
     window.addEventListener("blur", stop);
     return {
+      map: V.hd2d.minimap(hud, button, ui, mode),
       step: dt => held?.(dt),
       stop,
-      sync() {
+      sync(view) {
+        vision.setAttribute("aria-pressed", String(Boolean(ui.visionOverlay)));
+        vision.textContent = view ? "👁 視界 約" + Math.round(view.radius) : "👁 視界";
+        vision.title = view ? view.name + " · 水色は視界内、金色は視界外の知人" : "住民の視界を表示";
         for (const [name, key] of keys) key.setAttribute("aria-pressed", String(name === ui.camPreset));
         indoor.setAttribute("aria-pressed", String(Boolean(ui.cutaway)));
         follow.setAttribute("aria-pressed", String(ui.follow));

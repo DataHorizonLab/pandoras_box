@@ -7,13 +7,18 @@
   const { worldLayerEnabled: enabled, resolveBoundsBox } = V.worldMapLayout;
 
   function buildWorld(core, root, ctx, time) {
-    const bounds = resolveBoundsBox(ctx.spSnap.coordinate_system.bounds || {});
+    const spatial = V.state.bundle?.spatial;
+    const bounds = resolveBoundsBox(spatial?.coordinate_system?.bounds || ctx.spSnap.coordinate_system.bounds || {});
+    const regions = spatial?.biome_regions?.regions || [];
+    const chunks = H.largeWorld(bounds) ? new H.ChunkManager(bounds, regions) : null;
     core.frame(bounds);
     const features = H.paths(ctx);
-    const sample = H.buildTerrain(root, ctx, bounds, features);
+    const sample = H.buildTerrain(root, ctx, bounds, features, chunks);
+    core.groundAt = chunks ? (x, z) => sample(x + bounds.minX + bounds.w / 2, z + bounds.minY + bounds.h / 2) : null;
     const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
     H.buildPaths(root, ctx, bounds, features, sample, time);
-    H.grow(root, ctx, bounds, features, place);
+    if (chunks) H.chunkFlora(chunks, ctx, features, place);
+    else H.grow(root, ctx, bounds, features, place);
     const props = H.buildProps(root, ctx, place, enabled);
     const updatePeople = H.residents(root, core.camera);
     const village = ctx.locs.filter(l => H.positioned(l) && l.active !== false);
@@ -32,14 +37,27 @@
     highlight.rotation.x = -Math.PI / 2;
     highlight.castShadow = false;
     return {
+      bounds, regions, features, sample, chunks,
+      vision: H.visionFx(root, bounds, sample),
       people: updatePeople,
       glass: props.glass,
-      refresh(current) {
-        const preview = V.worldAtmosphere?.getPreviewMode();
-        const { minute, weather } = H.atmosphere(current, preview);
+      climate() {
+        this.focusClimate = H.focusClimate(core.target, bounds, regions, this.localClimate);
+        const weather = this.focusClimate?.weather || this.defaultWeather;
+        if (weather === this.weather) return;
         this.weather = weather;
-        time.daylight.value = core.lighting(minute, props.glass, weather, props.roots);
+        time.daylight.value = core.lighting(this.minute, props.glass, weather, props.roots);
         core.renderer.shadowMap.needsUpdate = true;
+      },
+      refresh(current) {
+        this.context = current;
+        const preview = V.worldAtmosphere?.getPreviewMode();
+        this.localClimate = H.weatherOverride(preview) ? null : current.spSnap.environment?.biome_climate;
+        const { minute, weather } = H.atmosphere(current, preview);
+        this.globalEnv = H.weatherOverride(preview) ? { weather } : current.environment || current.spSnap.environment;
+        this.minute = minute;
+        this.defaultWeather = weather;
+        this.weather = null;
         props.setCutaway(Boolean(worldUI.cutaway));
         updatePeople(current, place, props.roots, enabled);
         const first = updatePeople.anchors.values().next().value;
@@ -47,6 +65,7 @@
         core.focus.copy(selected || (village.length ? core.center : first || core.center));
         if (selected) core.focus.y += 12;
         core.viewport(worldUI);
+        this.climate();
         const loc = worldUI.selectionKind === "location" && props.roots.get(worldUI.selectedLocation);
         highlight.visible = Boolean(loc);
         if (loc) {
@@ -79,6 +98,13 @@
     let hud;
     let post;
     let weather;
+
+    function updateVision() {
+      if (!world) return;
+      const name = worldUI.selectionKind === "agent" ? V.state.selectedAgentName : null;
+      world.view = world.vision.update(worldUI.visionOverlay, world.context, name, world.people.feet);
+      hud.sync(world.view);
+    }
 
     function visible() {
       return !document.hidden && tab.classList.contains("active") && canvas.clientWidth > 0;
@@ -117,18 +143,21 @@
         last = now;
         time.value = now / 1000;
         hud.step(dt);
-        const yaw = core.yaw;
         if (worldUI.follow && world.people.selected()) {
           core.focus.copy(world.people.selected());
           core.focus.y += 12;
         }
         core.viewport(worldUI, dt);
-        const changed = world.people.tick(time.value);
-        if (changed || Math.abs(core.yaw - yaw) > .002) core.renderer.shadowMap.needsUpdate = true;
+        world.chunks?.update(core.camera);
+        world.climate();
+        H.windFx.update(dt, world.focusClimate, world.globalEnv);
+        world.people.tick(time.value);
+        core.renderer.shadowMap.needsUpdate = true;
         const t0 = performance.now();
         core.skyFx.tick(time.value, core, dt);
-        weather(core, world.weather, time.value);
+        weather(core, world.weather, time.value, dt);
         post.draw(core, ms);
+        hud.map.draw();
         speech.draw(core.camera, world.people.anchors);
         const drawMs = performance.now() - t0;
         schedule(drawMs > 80 ? 50 : 0);
@@ -148,7 +177,7 @@
         core.scene.add(root);
         post = new H.PostFx(core.renderer);
         weather = H.weatherFx(core.scene);
-        hud = H.cameraHud(host, V.worldRenderMode);
+        hud = H.cameraHud(host, V.worldRenderMode, updateVision);
         observer.observe(tab, { attributes: true, attributeFilter: ["class", "hidden"] });
         document.addEventListener("visibilitychange", schedule);
         this.resize(host.clientWidth, host.clientHeight);
@@ -156,9 +185,11 @@
       render(ctx) {
         const key = ["public", "private", "grid"].map(enabled).join();
         if (snapshot !== ctx.spSnap || filters !== key) {
+          world?.vision.dispose();
           H.clear(root);
           world?.glass.dispose();
           world = buildWorld(core, root, ctx, time);
+          hud.map.bind(core, world);
           snapshot = ctx.spSnap;
           filters = key;
           const note = worldEl("artLayerNote");
@@ -173,12 +204,12 @@
           if (node.userData.pickTarget) selectable.push(node);
         });
         speech.refresh(ctx, world.people.anchors);
-        hud.sync();
+        updateVision();
         schedule();
       },
       updateViewport(vp) {
         core.viewport(vp);
-        hud.sync();
+        hud.sync(world?.view);
       },
       panDelta: (dx, dy) => core.panDelta(dx, dy),
       resize(w, h) {
@@ -197,6 +228,8 @@
       },
       getDebugState() {
         return {
+          visionOverlay: Boolean(worldUI.visionOverlay),
+          windStrength: H.windFx.uniforms.uWindStrength.value, windMps: H.windFx.mps,
           mode: "hd2d", cutaway: Boolean(worldUI.cutaway), camPreset: worldUI.camPreset, follow: worldUI.follow,
           activeResidentCount: world?.people.anchors.size || 0, postFxEnabled: post?.enabled ?? false,
           running: frame !== undefined || yieldTimer !== undefined,
@@ -212,6 +245,7 @@
         frame = yieldTimer = undefined;
         canvas.removeEventListener("webglcontextlost", lost);
         world?.glass.dispose();
+        world?.vision.dispose();
         core?.dispose();
         core = null;
         canvas.remove();

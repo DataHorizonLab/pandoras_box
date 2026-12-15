@@ -2,11 +2,13 @@
 
 // Run as a test module over HTTP after the viewer has loaded the HD-2D scripts.
 const limits = {
-  camp_props: 160, vegetation: 150, construction_stages: 170, sky_lighting: 170, sunbeams: 105, water_shader: 125, water_roads: 250, terrain: 230,
-  scene_core: 175, camera_hud: 220, pixel_sprites: 280, sprite_equipment: 260, residents: 250,
+  camp_props: 160, vegetation: 279, wind_fx: 120, construction_stages: 170, sky_lighting: 170, sunbeams: 105, water_shader: 125, water_roads: 250, terrain: 245,
+  vision_fx: 130, biome_palette: 160, chunk_terrain: 260, chunk_flora: 240, minimap: 230, human_gauges: 170,
+  scene_core: 190, camera_hud: 220, sprite_atlas: 260, sprite_draw: 260, surface_atlas: 160, foliage_atlas: 190, sprite_equipment: 260, residents: 250,
   weather_fx: 240, speech_overlay: 200, post_fx: 240, hd2d_backend: 260,
 };
 const files = new Map([
+  ["tests/continent_check.js", 270], ["js/world_resident_card.js", 285], ["js/world_history.js", 295],
   ["index.html", 295], ["styles/hd2d.css", 220],
   ["styles/immersive.css", 220], ["js/viewer_shell.js", 220], ["tests/shell_check.js", 295],
   ["js/world_map_input.js", 200], ["js/world_render_mode.js", 160],

@@ -98,11 +98,11 @@
         .lerp(new T.Color(0x84909a), u.cover.value);
       u.moon.value = 1 - T.MathUtils.smoothstep(elevation, -.2, 0);
       u.stars.value = tint ? 0 : u.moon.value * 4;
-      this.density = tint ? .0021 : .00115;
+      this.density = tint ? .00185 : .00091;
       sun.position.set(-Math.cos(angle) * .48, .048 + Math.abs(elevation), -1).multiplyScalar(radius);
       u.disc.value.copy(sun.position).normalize();
-      sun.color.setHex(0x9fbfff).lerp(new T.Color(0xffefd1), day).lerp(new T.Color(0xff914a), dusk);
-      sun.intensity = .38 + day * (tint ? 1.15 : 3);
+      sun.color.setHex(0x86a6ff).lerp(new T.Color(0xffe9bf), day).lerp(new T.Color(0xff9852), dusk);
+      sun.intensity = .38 + day * (tint ? 1.35 : 3.55);
       const sources = [...roots.values()].filter(g => g.userData.light);
       sources.sort((a, b) => Number(b.userData.light === "fire") - Number(a.userData.light === "fire"));
       this.lamps.forEach((lamp, i) => {

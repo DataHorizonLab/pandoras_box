@@ -75,7 +75,7 @@
     const mesh = H.sprite(p.a, slots, false);
     check(mesh.geometry.parameters.width === 13.5 && mesh.geometry.parameters.height === 18.5, "miniature");
     const map = mesh.material.map;
-    check(map.image.width === 192 && map.image.height === 32, "sheet resolution");
+    check(map.image.width === 384 && map.image.width / 8 === 48 && map.image.height === 64, "sheet resolution");
     check(map.minFilter === T.NearestFilter && !map.generateMipmaps, "nearest sampling");
     check(mesh.customDepthMaterial.map === map && mesh.customDepthMaterial.alphaTest === .5, "shadow silhouette");
     const frames = new Set();
@@ -159,7 +159,7 @@
     const hud = H.cameraHud(host, { updateViewport() {}, refreshCutaway() { refreshes++; } });
     hud.sync();
     const [bar, pad] = host.children[1].children;
-    check(bar.children.length === 7 && pad.children.length === 9, "HUD controls");
+    check(bar.children.length === 8 && pad.children.length === 9, "HUD controls");
     bar.children[5].onclick();
     check(overlay.hidden, "hide bubbles");
     bar.children[5].onclick();

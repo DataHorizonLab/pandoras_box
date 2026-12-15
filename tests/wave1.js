@@ -80,10 +80,11 @@
     const features = H.paths(ctx);
     const sample = H.buildTerrain(root, ctx, bounds, features);
     const ground = root.children[0].material;
-    check(ground.map.image.width === 128 && ground.map.wrapS === T.RepeatWrapping &&
+    check(ground.map.image.width === 256 && ground.bumpMap === ground.map && !ground.flatShading && ground.map.wrapS === T.RepeatWrapping &&
       ground.map.minFilter === T.NearestFilter && ground.vertexColors, "pixel terrain");
     const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
     H.grow(root, ctx, bounds, features, place);
+    check(root.getObjectByName("grass")?.count > 0, "recorded grass");
     H.buildPaths(root, ctx, bounds, features, sample, { value: 0 });
     waterGeometry(H, root, features, bounds, sample);
     const props = H.buildProps(root, ctx, place, () => true);
@@ -170,6 +171,8 @@
     const props = H.buildProps(root, { locs, spSnap: {} }, place, () => true);
     for (const [id, model] of props.roots) {
       const bounds = new T.Box3().setFromObject(model);
+      const surfaces = model.getObjectsByProperty("isMesh", true).map(m => m.material);
+      check(surfaces.some(m => m.map?.image.width === 256 && m.bumpMap === m.map), id + " crafted materials");
       check(bounds.min.y <= -28, id + " retaining base");
       if (["broken", "lost"].includes(id)) {
         check(!model.userData.cutaway && bounds.max.y <= 22, "low roofless ruin");
@@ -202,14 +205,23 @@
         { polygon: [[520, 100], [680, 100], [680, 300], [520, 300]] }] };
     const ctx = { locs: [blocked[0]], spSnap: { layers } };
     H.grow(root, ctx, bounds, H.paths(ctx), place);
-    check(!root.children.length, "yard, road, river and lake exclusions");
+    check(root.children.every(m => m.name === "grass"), "yard, road, river and lake exclusions");
+    const clear = H.clearance(ctx, bounds, H.paths(ctx));
+    for (const batch of root.children) {
+      for (let i = 0; i < batch.count; i++) {
+        const matrix = new T.Matrix4();
+        batch.getMatrixAt(i, matrix);
+        check(clear({ x: matrix.elements[12], y: matrix.elements[14] }, 10), "grass clearance");
+      }
+    }
+    H.clear(root);
     layers.forests = [{ id: "forest:w005", x: 400, y: 650, cleared: true }];
     H.grow(root, ctx, bounds, H.paths(ctx), place);
     const slope = H.felledPile({ x: 0, y: 0 }, p => new T.Vector3(p.x, p.x * .3, p.y));
     check(slope.rotation.y === Math.PI / 2 && slope.position.y < 0, "logs follow contour");
     H.clear(slope);
     const pile = root.children.find(m => m.isGroup);
-    check(root.children.filter(m => m.isInstancedMesh).length === 2, "stump and cut surface");
+    check(root.children.filter(m => m.isInstancedMesh && m.name !== "grass").length === 2, "stump and cut surface");
     check(pile?.children.filter(m => m.geometry.parameters.height === 24).length === 3, "felled timber");
     H.clear(root);
     const bridge = { points: [[100, 100], [200, 100]] };

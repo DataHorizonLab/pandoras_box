@@ -2,7 +2,7 @@
 
 (function (V) {
   const { worldEl, worldUI } = V.worldContext;
-  const defaults = { yaw: -.18, camPreset: "character", follow: true, cutaway: false };
+  const defaults = { yaw: -.18, camPreset: "character", follow: true, cutaway: false, visionOverlay: false };
   Object.assign(worldUI, defaults);
   const host = worldEl("worldMapWrap");
   const select = worldEl("worldRenderMode");

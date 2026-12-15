@@ -7,6 +7,7 @@
     group.traverse(node => {
       if (node.isInstancedMesh) resources.add(node);
       if (node.geometry) resources.add(node.geometry);
+      for (const g of node.userData.variants || []) resources.add(g);
       if (node.customDepthMaterial) resources.add(node.customDepthMaterial);
       if (!node.material) return;
       for (const material of [node.material].flat()) {
@@ -57,15 +58,15 @@
       this.renderer.debug.onShaderError = (gl, program) => {
         throw new Error(gl.getProgramInfoLog(program) || "Shader link failed");
       };
-      this.sun = new T.DirectionalLight(0xffe3ae, 3);
-      this.sky = new T.HemisphereLight(0xfff8e0, 0x918373, 1.6);
+      this.sun = new T.DirectionalLight(0xffe9bf, 3);
+      this.sky = new T.HemisphereLight(0xb3c5ef, 0x514769, 1.6);
       this.fill = new T.DirectionalLight(0xffb277, .5);
       this.fill.position.set(1, .5, .6);
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(2048, 2048);
       this.sun.shadow.normalBias = .8;
       this.sun.shadow.bias = -.0002;
-      this.scene.add(this.sun, this.sky, this.fill);
+      this.scene.add(this.sun.target, this.sun, this.sky, this.fill);
       this.skyFx = new H.SkyLighting(this.scene);
       this.aspect = 1;
       this.width = 1;
@@ -75,11 +76,30 @@
       this.bounds = bounds;
       const radius = Math.hypot(bounds.w, bounds.h);
       this.sun.position.set(-.58, 1, -.46).multiplyScalar(radius);
-      const span = radius * .55;
-      Object.assign(this.sun.shadow.camera, {
-        left: -span, right: span, top: span, bottom: -span, near: .1, far: radius * 3,
-      });
-      this.sun.shadow.camera.updateProjectionMatrix();
+      this.lightOffset = this.sun.position.clone();
+    }
+
+    trackShadow() {
+      if (!this.lightOffset) return;
+      const { sun, target, lightOffset } = this;
+      const camera = sun.shadow.camera;
+      const radius = Math.hypot(this.bounds.w, this.bounds.h);
+      const span = this.preset === "overview" ? radius * .56 : 560;
+      const step = 2 * span / sun.shadow.mapSize.x;
+      const axis = lightOffset.clone().normalize();
+      const right = axis.clone().cross(camera.up).normalize();
+      const up = right.clone().cross(axis);
+      const snapped = new T.Vector3();
+      for (const v of [right, up, axis]) {
+        snapped.addScaledVector(v, Math.round(target.dot(v) / step) * step);
+      }
+      if (camera.right !== span || !sun.target.position.equals(snapped)) {
+        Object.assign(camera, { left: -span, right: span, top: span, bottom: -span, near: .1, far: radius * 3 });
+        camera.updateProjectionMatrix();
+        sun.target.position.copy(snapped);
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+      sun.position.copy(lightOffset).add(snapped);
     }
 
     viewport(vp, dt = 0) {
@@ -92,13 +112,16 @@
       const fit = overview && overviewDistance(w, h, vp.yaw, this.aspect, tangent);
       const distance = (overview ? fit : village ? 480 : 240) / vp.zoom;
       const k = this.distance ? 1 - Math.exp(-7 * dt) : 1;
-      if (!this.base || vp.follow || this.preset !== vp.camPreset) {
+      if (!this.base || village || vp.follow || this.preset !== vp.camPreset) {
         this.base ??= new T.Vector3();
         if (overview) this.base.set(0, 42, 0);
         else this.base.copy(village ? this.center : this.focus);
       }
       this.preset = vp.camPreset;
       const goal = this.base.clone().add(new T.Vector3(-vp.panX, 0, -vp.panY));
+      if (!overview && !vp.follow && this.groundAt) {
+        goal.y = this.groundAt(goal.x, goal.z) + (village ? 20 : 12);
+      }
       this.target.lerp(goal, k);
       this.distance = T.MathUtils.lerp(this.distance ?? distance, distance, k);
       this.pitch = T.MathUtils.lerp(this.pitch ?? pitch, pitch, k);
@@ -113,6 +136,7 @@
       camera.position.setFromSphericalCoords(this.distance, Math.PI / 2 - this.pitch, this.yaw).add(this.target);
       camera.lookAt(this.target);
       camera.updateMatrixWorld();
+      this.trackShadow();
       this.skyFx?.dome.position.copy(camera.position);
     }
 
@@ -135,11 +159,15 @@
 
     lighting(minute, glass, weather, roots) {
       const day = this.skyFx.update(minute, weather, roots, this.sun, Math.hypot(this.bounds.w, this.bounds.h));
-      this.sky.intensity = .42 + day;
-      this.sky.color.setHex(0x6577d6).lerp(new T.Color(0xfff8e0), day)
+      this.lightOffset.copy(this.sun.position);
+      this.trackShadow();
+      if (weather === "snow" || weather === "blizzard") this.sun.color.setHex(0xc0e2ff);
+      if (weather === "heatwave") this.sun.color.setHex(0xffc16d);
+      this.sky.intensity = .39 + day * .88;
+      this.sky.color.setHex(0x6577d6).lerp(new T.Color(0xb3c5ef), day)
         .lerp(new T.Color(0x8864ca), this.skyFx.dusk);
       this.fill.color.setHex(0x647ddb).lerp(new T.Color(0xffb277), day * (1 - this.skyFx.dusk));
-      this.fill.intensity = .16 + day * .32;
+      this.fill.intensity = .13 + day * .22;
       glass.emissiveIntensity = .08 + 2.7 * (1 - day);
       return day;
     }

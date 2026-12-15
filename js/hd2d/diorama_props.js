@@ -112,7 +112,9 @@
     gable.lineTo(0, 22);
     gable.lineTo(38, 0);
     const attic = new T.ExtrudeGeometry(gable, { depth: 50, bevelEnabled: false });
-    H.mesh(group, attic, new T.MeshStandardMaterial({ color: wall })).position.set(0, height, -25);
+    const uv = attic.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 60, uv.getY(i) / 36);
+    H.mesh(group, attic, H.propFinish(wall)).position.set(0, height, -25);
     const tile = workshop ? P.wood : home || cafe ? P.tile : P.slate;
     H.pitchedRoof(group, worn ? 0x795542 : tile, height, 4, store);
     if (store) {
@@ -180,14 +182,16 @@
       box(deck, P.wood, w * 1.5, 5, 5, 0, 2.5, s * 7).rotation.y = s * .18;
     }
     for (let i = 0; i < 12; i++) {
-      const rock = H.mesh(deck, new T.DodecahedronGeometry(3), new T.MeshStandardMaterial({ color: P.stone }));
+      const rock = H.mesh(deck, new T.DodecahedronGeometry(3), H.propFinish(P.stone));
       rock.position.set(Math.sin(i * 4) * (w - 3), 2, Math.cos(i) * 15);
     }
   }
 
   function outdoor(group, key) {
-    if (["open_ground", "wild_meadow", "park", "plaza", "clearing"].includes(key)) {
-      const color = key === "plaza" ? P.stone : key === "open_ground" ? P.sand : P.grass;
+    if (key === "open_ground" || key === "wild_meadow") {
+      return true;
+    } else if (["park", "plaza", "clearing"].includes(key)) {
+      const color = key === "plaza" ? P.stone : P.grass;
       box(group, color, 88, 1, 60, 0, .7, 0);
     } else if (key === "garden") {
       box(group, P.wood, 86, 4, 56, 0, 2, 0);
@@ -227,8 +231,9 @@
         if (node.isMesh) node.userData.pickTarget = { kind: "location", id: loc.id };
       });
       const footprint = new T.Box3().setFromObject(group);
-      group.userData.apron = { x: loc.x, y: loc.y, width: footprint.max.x - group.position.x,
-        depth: footprint.max.z - group.position.z };
+      group.userData.apron = footprint.isEmpty()
+        ? { x: loc.x, y: loc.y, width: 12, depth: 12 }
+        : { x: loc.x, y: loc.y, width: footprint.max.x - group.position.x, depth: footprint.max.z - group.position.z };
       roots.set(loc.id, group);
     }
     for (const project of ctx.humanProjects || []) {

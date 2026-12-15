@@ -75,6 +75,7 @@
     const pins = new Map();
     const paths = new T.Group();
     const anchors = new Map();
+    const feet = new Map();
     const ring = new T.Mesh(new T.RingGeometry(8, 10, 48), new T.MeshBasicMaterial({
       color: new T.Color(3, 1.65, .3), transparent: true, blending: T.AdditiveBlending,
       side: T.DoubleSide, depthWrite: false,
@@ -90,6 +91,7 @@
       const spread = yard(bounds, roots, place);
       const live = new Set();
       anchors.clear();
+      feet.clear();
       selectedPin = null;
       const selected = ui.selectionKind === "agent" ? V.state.selectedAgentName : null;
       for (const p of ctx.placements.values()) {
@@ -144,6 +146,7 @@
           pin.left = p.intradayState === "moving" ? Boolean(p.facingLeft) :
             Boolean(p.facingLeft || ["west", "left"].includes(facing));
           if (!ghost) anchors.set(p.a.name, pin.head);
+          if (!ghost) feet.set(p.a.name, pin.origin);
           if (selected === p.a.name) selectedPin = pin;
         });
       }
@@ -174,7 +177,7 @@
         if (!origin) continue;
         mesh.position.copy(origin);
         mesh.quaternion.copy(camera.quaternion);
-        head.set(0, 18.5, 0).applyQuaternion(mesh.quaternion).add(mesh.position);
+        head.set(0, mesh.geometry.parameters.height, 0).applyQuaternion(mesh.quaternion).add(mesh.position);
         const left = pin.partner ? pin.partner.dot(right) < origin.dot(right) : pin.left;
         if (H.animateSprite(mesh, time, pin.motion, left)) changed = true;
       }
@@ -187,6 +190,7 @@
       return changed;
     };
     refresh.anchors = anchors;
+    refresh.feet = feet;
     refresh.selected = () => selectedPin?.mesh.position;
     return refresh;
   };
