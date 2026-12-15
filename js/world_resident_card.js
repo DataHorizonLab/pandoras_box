@@ -82,7 +82,7 @@
     );
   }
 
-  function buildHealthHtml(health) {
+  function buildHealthHtml(health, settlementCtx) {
     if (!health) return "";
     const jp = V.jp || {};
     const illBadge = health.waterborne_illness === true
@@ -97,8 +97,15 @@
     const hazList = Array.isArray(health.home_hazards) && health.home_hazards.length
       ? health.home_hazards.map(h => '<span class="badge warn">' + V.esc(hazMap[h] || h) + "</span>").join(" ")
       : '<span class="badge ok">なし</span>';
+    const ctxLine = settlementCtx
+      ? '<div class="muted" style="font-size:11px;margin-top:4px;">集落参考: 平均睡眠 ' +
+        V.esc(fmtPctOrDash(settlementCtx.avg_sleep_quality)) +
+        " · 食料備蓄 " + V.esc(settlementCtx.food_stock ?? "—") +
+        " · 集落水質リスク " + (settlementCtx.water_health_risk === true ? "あり" : settlementCtx.water_health_risk === false ? "なし" : "—") +
+        "</div>"
+      : "";
     return (
-      '<div class="world-subtitle">体調・サバイバル（当日）</div>' +
+      '<div class="world-subtitle">体調・サバイバル（個人実測）</div>' +
       '<div class="world-detail-grid">' +
       '<div class="world-detail-stat"><span class="muted">体力 (Vitality)</span><strong>' + V.esc(health.vitality ?? "—") + "</strong></div>" +
       '<div class="world-detail-stat"><span class="muted">水分 / 栄養</span><strong>' + V.esc(fmtPctOrDash(health.hydration)) + " / " + V.esc(fmtPctOrDash(health.nutrition)) + "</strong></div>" +
@@ -106,7 +113,7 @@
       '<div class="world-detail-stat"><span class="muted">住居状態</span><strong>' + V.esc(shelter) + "</strong></div>" +
       '<div class="world-detail-stat"><span class="muted">水系疾患</span>' + illBadge + "</div>" +
       '<div class="world-detail-stat"><span class="muted">住環境リスク</span>' + hazList + "</div>" +
-      "</div>"
+      "</div>" + ctxLine
     );
   }
 
@@ -169,7 +176,7 @@
     return (
       '<div class="world-subtitle">装備（服装・道具・防具）</div>' +
       buildEquipmentHtml(eq) +
-      buildHealthHtml(detail?.health || null) +
+      buildHealthHtml(detail?.health || null, detail?.settlement_context || null) +
       buildMentalHtml(detail?.mental || null, person.name, ctx) +
       buildScheduleHtml(detail)
     );
