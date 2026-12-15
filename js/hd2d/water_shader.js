@@ -2,58 +2,87 @@
 
 (function (H) {
   const T = H.THREE;
-  const P = H.palette;
-  H.waterMaterial = (source, time, shore) => {
+  H.waterMaterial = (source, time, basin = false) => {
     const dirty = ["stagnant", "foul"].includes(source.water_quality);
     const key = dirty ? source.water_quality : ["sea", "canal"].includes(source.kind) ? source.kind : "clear";
     return new T.ShaderMaterial({
       side: T.DoubleSide,
+      forceSinglePass: true,
+      transparent: true,
+      depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
       uniforms: {
-        time, daylight: time.daylight || { value: 1 }, base: { value: new T.Color(P[key]) },
-        speed: { value: dirty ? .18 : 1 }, shore: { value: shore ? 1 : 0 },
+        time, daylight: time.daylight || { value: 1 }, base: { value: new T.Color(H.palette[key]) },
+        speed: { value: dirty ? .18 : 1 }, shore: { value: basin ? 1 : 0 },
       },
       vertexShader: `
+        attribute float outside;
         varying vec3 point;
-        varying float across, vDist, slope;
+        varying vec2 mask;
+        varying float boundary;
         void main() {
           point = (modelMatrix * vec4(position, 1.)).xyz;
-          across = uv.x;
-          slope = 1. - abs(normal.y);
-          vDist = distance(cameraPosition, point);
+          mask = uv;
+          boundary = outside;
           gl_Position = projectionMatrix * viewMatrix * vec4(point, 1.);
         }`,
       fragmentShader: `
         uniform float time, speed, shore, daylight;
         uniform vec3 base;
         varying vec3 point;
-        varying float across, vDist, slope;
+        varying vec2 mask;
+        varying float boundary;
+        float lattice(vec2 p) {
+          vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973));
+          q += dot(q, q.yzx + 33.33);
+          return fract((q.x + q.y) * q.z);
+        }
+        float valueNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3. - 2. * f);
+          return mix(mix(lattice(i), lattice(i + vec2(1., 0.)), f.x),
+                     mix(lattice(i + vec2(0., 1.)), lattice(i + 1.), f.x), f.y);
+        }
+        const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
+        float fbm(vec2 p) {
+          float h = .57 * valueNoise(p);
+          p = turn * p * 2.07 + 13.7;
+          h += .29 * valueNoise(p);
+          return h + .14 * valueNoise(turn * p * 2.13 - 8.3);
+        }
         void main() {
+          if (shore < .5 && boundary <= 0.) discard;
           float t = time * speed;
-          vec2 p = point.xz;
-          float detail = 1. - smoothstep(260., 980., vDist);
-          float w1 = sin(p.x * .085 + p.y * .14 + t * 1.15);
-          float w2 = cos(p.x * .13 - p.y * .095 - t * .9);
-          float w3 = sin((p.x + p.y) * .22 + t * 1.65) * .45;
-          float ripple = detail * (w1 * .45 + w2 * .35 + w3 * .2);
-          vec3 n = normalize(vec3(.075 * w2 * detail, 1., .085 * w1 * detail));
-          vec3 eye = normalize(cameraPosition - point);
-          float fresnel = pow(1. - max(dot(eye, n), 0.), 3.2);
-          float glint = pow(max(dot(reflect(-eye, n), normalize(vec3(.25, .82, -.62))), 0.), 72.);
-          float edge = abs(across);
+          vec2 p = turn * point.xz * .061;
+          vec2 drift = vec2(.09, -.064) * t;
+          vec2 warp = vec2(valueNoise(p * .71 + drift), valueNoise(turn * p - drift + 27.));
+          float wave = fbm(p + 1.48 * warp + turn * drift);
+          vec3 view = cameraPosition - point;
+          float detail = 1. - smoothstep(260., 980., length(view));
+          vec3 n = normalize(vec3((warp.x - .5) * .22 * detail, 1., (wave - .5) * .35 * detail));
+          vec3 eye = normalize(view);
+          float sky = pow(1. - clamp(dot(eye, n), 0., 1.), 3.);
+          float sun = max(dot(reflect(-eye, n), normalize(vec3(.25, .82, -.62))), 0.);
           float clean = step(.9, speed);
-          vec3 deepCol = mix(vec3(.02, .16, .24), vec3(.05, .44, .39), smoothstep(.1, 1., edge));
-          vec3 c = mix(base, mix(deepCol, base, .42), clean) * (1. + .045 * ripple);
-          c = mix(c, vec3(.58, .86, .97), fresnel * (.08 + .46 * clean));
-          float caustic = smoothstep(.62, .95, w1 * w2 + .35) * detail;
-          c += vec3(1.15, 1.08, .85) * (glint * .85 * detail + caustic * .18) * clean * daylight;
-          float bank = mix(smoothstep(.78, 1., edge + .06 * w2), 1. - smoothstep(.12, 1., edge), shore);
-          float falls = smoothstep(.03, .28, slope) * (.55 + .25 * w2);
-          float foam = max(bank * .58, falls) * (.45 + .15 * ripple);
-          c = mix(c, vec3(.9, .98, .97), clamp(foam, 0., .75) * (.2 + .72 * clean));
-          gl_FragColor = vec4(c * mix(vec3(.09, .17, .32), vec3(1.), daylight), 1.);
+          float edge = abs(mask.x);
+          float joinFade = mask.y;
+          float shallow = smoothstep(.05, .95, edge) * joinFade;
+          vec3 water = mix(vec3(.011, .105, .21), vec3(.044, .54, .39), shallow);
+          vec3 c = mix(base, water, .84 * clean) * (1. + .16 * (wave - .5));
+          c = mix(c, vec3(.58, .86, .97), sky * (.08 + .38 * clean));
+          c += vec3(1., .94, .76) * pow(sun, 88.) * smoothstep(.46, .78, wave) * detail * clean * daylight;
+          float foam = smoothstep(.68, .96, edge) * smoothstep(.46, .8, wave) * (1. - shore);
+          foam *= joinFade;
+          c = mix(c, vec3(.86, .97, .95), foam * .28 * clean);
+          float alpha = .9 * (1. - smoothstep(.78, 1., edge));
+          // Resolve the basin continuation and fading current in one pass.
+          float inlet = .9 * (1. - smoothstep(.59, 1., edge));
+          alpha *= smoothstep(0., .7, joinFade);
+          alpha += inlet * (1. - smoothstep(0., .7, joinFade));
+          gl_FragColor = vec4(c * mix(vec3(.09, .17, .32), vec3(1.), daylight), alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

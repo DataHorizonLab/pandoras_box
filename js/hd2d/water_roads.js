@@ -16,58 +16,51 @@
       const t = lenSq > 0 ? T.MathUtils.clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1) : 0;
       const qx = ax + dx * t;
       const qy = ay + dy * t;
-      const dist = Math.hypot(px - qx, py - qy);
+      const dist = (px - qx) ** 2 + (py - qy) ** 2;
       if (!best || dist < best.dist) best = { x: qx, y: qy, dist };
     }
+    if (best) best.dist = Math.sqrt(best.dist);
     return best;
   }
 
-  function polyCenter(pts) {
-    let cx = 0;
-    let cy = 0;
-    for (const [x, y] of pts) { cx += x; cy += y; }
-    return [cx / pts.length, cy / pts.length];
-  }
+  H.smoothBasin = points => {
+    const knots = points.map(([x, y]) => new T.Vector3(x, 0, y));
+    if (knots[0].equals(knots.at(-1))) knots.pop();
+    const box = new T.Box3().setFromPoints(knots);
+    return new T.CatmullRomCurve3(knots, true).getPoints(knots.length * 4)
+      .slice(0, -1).map(v => v.clamp(box.min, box.max)).map(v => [v.x, v.z]);
+  };
 
-  function extendWaterEnd(river, isStart, polygons, rivers) {
+  H.shoreDistance = (f, x, y) => nearestSegmentPoint(x, y, f.points, true).dist;
+
+  function extendWaterEnd(river, start, polygons, rivers) {
     const pts = river.points;
-    const [px, py] = isStart ? pts[0] : pts[pts.length - 1];
-    let bestPoly = null;
-    for (const poly of polygons) {
-      const inside = H.insidePolygon(poly.points, px, py);
-      const hit = nearestSegmentPoint(px, py, poly.points, true);
-      const dist = inside ? 0 : (hit ? hit.dist : Infinity);
-      if (dist <= 75 && (!bestPoly || dist < bestPoly.dist)) bestPoly = { poly, hit, dist, inside };
+    const [x, y] = start ? pts[0] : pts.at(-1);
+    let join;
+    let target;
+    let distance = Infinity;
+    for (const f of [...polygons, ...rivers]) {
+      if (f === river || (join?.polygon && !f.polygon)) continue;
+      if (f.startJoin === river || f.endJoin === river) continue;
+      const hit = nearestSegmentPoint(x, y, f.points, f.polygon);
+      const inside = f.polygon && H.insidePolygon(f.points, x, y);
+      const d = inside ? 0 : hit.dist;
+      if (d > (f.polygon ? 75 : 45) || d >= distance) continue;
+      join = f;
+      distance = d;
+      target = [hit.x, hit.y];
     }
-    if (bestPoly) {
-      const [cx, cy] = polyCenter(bestPoly.poly.points);
-      const tx = bestPoly.inside ? px : bestPoly.hit.x;
-      const ty = bestPoly.inside ? py : bestPoly.hit.y;
-      const vx = cx - tx;
-      const vy = cy - ty;
-      const vLen = Math.hypot(vx, vy) || 1;
-      const push = bestPoly.inside ? 10 : 26;
-      const ix = tx + (vx / vLen) * push;
-      const iy = ty + (vy / vLen) * push;
-      if (isStart) {
-        river.points = [[ix, iy], [tx, ty], ...pts];
-        river.startJoin = bestPoly.poly;
-      } else {
-        river.points = [...pts, [tx, ty], [ix, iy]];
-        river.endJoin = bestPoly.poly;
-      }
-      return;
-    }
-    let bestRiver = null;
-    for (const other of rivers) {
-      if (other === river) continue;
-      const hit = nearestSegmentPoint(px, py, other.points, false);
-      if (hit && hit.dist <= 45 && (!bestRiver || hit.dist < bestRiver.dist)) bestRiver = hit;
-    }
-    if (bestRiver && bestRiver.dist > 1) {
-      if (isStart) river.points = [[bestRiver.x, bestRiver.y], ...pts];
-      else river.points = [...pts, [bestRiver.x, bestRiver.y]];
-    }
+    if (!join) return;
+    river[start ? "startJoin" : "endJoin"] = join;
+    if (distance > .1) start ? pts.unshift(target) : pts.push(target);
+    if (!join.polygon) return;
+    // Continue along the incoming tangent so the entire cross-section submerges.
+    const [a, b] = start ? pts[1] : pts.at(-2);
+    const [u, v] = start ? pts[0] : pts.at(-1);
+    const scale = river.width / (Math.hypot(u - a, v - b) || 1);
+    const beyond = [u + (u - a) * scale, v + (v - b) * scale];
+    if (H.insidePolygon(join.points, ...beyond)) start ? pts.unshift(beyond) : pts.push(beyond);
+    (join.mouths ??= []).push(river);
   }
 
   H.paths = ctx => {
@@ -81,7 +74,7 @@
         const scale = water && source.kind !== "canal"
           ? T.MathUtils.clamp(ctx.environment?.water_level ?? 1, .75, 1.55) : 1;
         const width = Math.max(2, (source.width || (water ? 16 : 10)) * scale);
-        raw.push({ source, water, polygon, points: points.map(p => [p[0], p[1]]), width });
+        raw.push({ source, water, polygon, points: polygon ? H.smoothBasin(points) : points.map(p => [p[0], p[1]]), width });
       }
     }
     const polygons = raw.filter(f => f.water && f.polygon);
@@ -89,6 +82,12 @@
     for (const r of rivers) {
       extendWaterEnd(r, true, polygons, rivers);
       extendWaterEnd(r, false, polygons, rivers);
+    }
+    for (const f of rivers) {
+      if (!f.startJoin && (f.source.kind === "headwater_stream" || f.source.elevation_m > 80)) {
+        f.pool = H.springPool(f);
+        raw.push(f.pool);
+      }
     }
     const roads = raw.filter(f => !f.water);
     for (const rd of roads) {
@@ -106,51 +105,108 @@
     for (const f of raw) {
       if (f.polygon) continue;
       const curve = new T.CatmullRomCurve3(f.points.map(([x, y]) => new T.Vector3(x, 0, y)));
-      const count = Math.min(2048, Math.max(f.points.length, Math.ceil(curve.getLength() / 4)));
+      const count = Math.min(2048, Math.max(f.points.length, Math.ceil(curve.getLength() / (f.water ? 1.8 : 4))));
       f.points = curve.getSpacedPoints(count).map(v => [v.x, v.z]);
     }
     return raw;
   };
 
-  function surface(parent, material, vertices, uv, indices) {
+  function surface(parent, material, vertices, uv, indices, outside) {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
     geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    if (material.isShaderMaterial) geometry.setAttribute("outside", new T.Float32BufferAttribute(outside ?? uv.length / 2, 1));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     H.mesh(parent, geometry, material).castShadow = false;
   }
 
-  function ribbon(parent, bounds, points, widthFn, heightFn, material) {
+  function junction(f, x, y) {
+    let dist = 30;
+    let basin;
+    for (const join of [f.pool || f.startJoin, f.endJoin]) {
+      if (!join) continue;
+      const hit = nearestSegmentPoint(x, y, join.points, join.polygon);
+      const d = join.polygon ? (H.insidePolygon(join.points, x, y) ? -hit.dist : hit.dist)
+        : hit.dist - join.width * .32;
+      if (d >= dist) continue;
+      dist = d;
+      basin = join;
+    }
+    return { dist, basin, fade: Math.max(0, dist / 30) };
+  }
+
+  function ribbon(parent, bounds, f, sample, material) {
     const vertices = [];
     const uv = [];
+    const outside = [];
     const indices = [];
-    const last = Math.max(1, points.length - 1);
-    points.forEach(([x, y], i) => {
-      const [a, b] = points[Math.max(0, i - 1)];
-      const [c, d] = points[Math.min(last, i + 1)];
+    const last = f.points.length - 1;
+    f.points.forEach(([x, y], i) => {
+      const [a, b] = f.points[Math.max(0, i - 1)];
+      const [c, d] = f.points[Math.min(last, i + 1)];
       const normal = new T.Vector2(b - d, c - a).normalize();
-      const w = widthFn(i, last);
-      const cH = heightFn(x, y, i, last);
+      const floor = sample(x, y);
+      const w = !f.water && (!i || i === last) ? f.width * .45 : f.width;
       for (const side of [-1, 0, 1]) {
         const u = x + normal.x * w * side / 2;
         const v = y + normal.y * w * side / 2;
-        const sH = side === 0 ? cH : Math.max(cH, heightFn(u, v, i, last));
-        vertices.push(...H.toWorld(u, v, sH, bounds).toArray());
-        uv.push(side, i);
+        const { dist, basin, fade } = junction(f, u, v);
+        let h = f.water ? floor + (side ? .6 : 1.4) : Math.max(floor, sample(u, v)) + .65;
+        if (basin?.polygon) {
+          const t = T.MathUtils.smoothstep(dist, 0, 12);
+          h = T.MathUtils.lerp(basin.level + 1, h, t);
+        }
+        vertices.push(...H.toWorld(u, v, h, bounds).toArray());
+        uv.push(side, fade);
+        outside.push(dist);
         const k = i * 3 + side + 1;
         if (i && side < 1) indices.push(k - 3, k - 2, k, k, k - 2, k + 1);
       }
     });
-    surface(parent, material, vertices, uv, indices);
+    surface(parent, material, vertices, uv, indices, outside);
   }
 
   function lake(parent, bounds, f, time) {
     const contour = f.points.map(([x, y]) => new T.Vector2(x, y));
-    const triangles = T.ShapeUtils.triangulateShape(contour, []);
-    const vertices = contour.flatMap(v => H.toWorld(v.x, v.y, f.level + 1, bounds).toArray());
-    surface(parent, H.waterMaterial(f.source, time), vertices, Array(contour.length * 2).fill(0), triangles.flat());
-    ribbon(parent, bounds, [...f.points, f.points[0]], () => 5, () => f.level + 1.15, H.waterMaterial(f.source, time, true));
+    const vertices = [];
+    const uv = [];
+    const indices = [];
+    const ids = new Map();
+    const band = f.spring ? f.width : 32;
+    function vertex(p) {
+      const key = p.x + "," + p.y;
+      if (ids.has(key)) return ids.get(key);
+      const { x, y } = p;
+      const depth = H.shoreDistance(f, x, y);
+      let edge = Math.max(0, 1 - depth / band);
+      for (const river of f.mouths || []) {
+        if (!edge) break;
+        const d = nearestSegmentPoint(x, y, river.points, false).dist;
+        edge *= T.MathUtils.smoothstep(d / river.width, .32, .85);
+      }
+      ids.set(key, vertices.length / 3);
+      vertices.push(...H.toWorld(x, y, f.level + 1, bounds).toArray());
+      uv.push(edge, 1);
+      return ids.get(key);
+    }
+    // Bisect shared long edges identically, including across concave ear triangles.
+    function split(a, b, c) {
+      const ab = a.distanceToSquared(b);
+      const bc = b.distanceToSquared(c);
+      const ca = c.distanceToSquared(a);
+      if (Math.max(ab, bc, ca) <= (f.spring ? 9 : 36)) {
+        indices.push(vertex(a), vertex(b), vertex(c));
+        return;
+      }
+      if (bc > ab && bc >= ca) return split(b, c, a);
+      if (ca > ab && ca > bc) return split(c, a, b);
+      const mid = a.clone().lerp(b, .5);
+      split(a, mid, c);
+      split(mid, b, c);
+    }
+    for (const tri of T.ShapeUtils.triangulateShape(contour, [])) split(...tri.map(i => contour[i]));
+    surface(parent, H.waterMaterial(f.source, time, true), vertices, uv, indices);
   }
 
   function bridge(parent, bounds, sample, source) {
@@ -186,28 +242,8 @@
       const color = closed ? 0xaa4935 : f.source.surface === "stone" ? P.stone : 0xd5aa71;
       const material = f.water ? H.waterMaterial(f.source, time) :
         new T.MeshStandardMaterial({ color, side: T.DoubleSide });
-      const blendSteps = Math.min(18, Math.floor(f.points.length * .35));
-      const widthFn = (i, last) => {
-        let scale = 1;
-        if (f.water && f.startJoin && i < blendSteps) scale = 1 + .4 * (1 - i / Math.max(1, blendSteps));
-        else if (f.water && f.endJoin && last - i < blendSteps) scale = 1 + .4 * (1 - (last - i) / Math.max(1, blendSteps));
-        else if (i === 0 || i === last) scale = .45;
-        return f.width * scale;
-      };
-      const heightFn = (x, y, i, last) => {
-        const baseH = sample(x, y);
-        let h = baseH + (f.water ? (baseH > 12 ? 2.4 : 1.35) : .65);
-        if (f.water && f.startJoin && Number.isFinite(f.startJoin.level) && i < blendSteps) {
-          const t = T.MathUtils.smoothstep(i, 0, blendSteps);
-          h = T.MathUtils.lerp(f.startJoin.level + 1.08, Math.max(h, f.startJoin.level + 1.05), t);
-        }
-        if (f.water && f.endJoin && Number.isFinite(f.endJoin.level) && last - i < blendSteps) {
-          const t = T.MathUtils.smoothstep(last - i, 0, blendSteps);
-          h = T.MathUtils.lerp(f.endJoin.level + 1.08, Math.max(h, f.endJoin.level + 1.05), t);
-        }
-        return h;
-      };
-      ribbon(parent, bounds, f.points, widthFn, heightFn, material);
+      ribbon(parent, bounds, f, sample, material);
+      if (f.pool) H.springRocks(parent, bounds, f, sample);
     }
     for (const br of ctx.spSnap.layers?.bridges || []) bridge(parent, bounds, sample, br);
   };

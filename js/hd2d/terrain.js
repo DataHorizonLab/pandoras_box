@@ -59,11 +59,9 @@
 
   function grid(bounds) {
     const { w, h, minX, minY } = bounds;
-    const step = Math.max(w, h) / 256;
-    const nx = Math.max(2, Math.ceil(w / step));
-    const ny = Math.max(2, Math.ceil(h / step));
-    const dx = w / nx;
-    const dy = h / ny;
+    const step = Math.max(w, h) / 384;
+    const [nx, ny] = [w, h].map(size => Math.max(2, Math.ceil(size / step)));
+    const [dx, dy] = [w / nx, h / ny];
     const geometry = new T.PlaneGeometry(w, h, nx, ny).rotateX(-Math.PI / 2);
     const pos = geometry.attributes.position;
     function each(x, y, width, height, visit) {
@@ -158,7 +156,7 @@
     const all = visit => each(bounds.minX, bounds.minY, bounds.w, bounds.h, visit);
     all((k, x, y) => {
       const h = relief(zones, x, y, tint);
-      const carve = wet[k] * (3.5 + Math.min(18, Math.max(0, h) * .16));
+      const carve = wet[k] * (4.5 + Math.min(14, Math.max(0, h) * .14));
       pos.setY(k, h - carve - road[k] * .8);
       const patch = .12 * Math.sin(x * .027 + Math.cos(y * .017)) * Math.cos(y * .033);
       tint.lerp(sand, wet[k] * .85).multiplyScalar(.9 + patch + H.hash(k + ":grass") * .2);
@@ -195,11 +193,19 @@
       });
     }
     for (const f of features.filter(f => f.polygon)) {
-      f.level = Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
-      all((k, x, y) => {
-        if (!H.insidePolygon(f.points, x, y)) return;
-        pos.setY(k, f.level - 4);
-        wet[k] = 1;
+      f.level = f.spring ? sampleHeight(...f.mouths[0].points[0]) + .4 : Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
+      const box = new T.Box2().setFromPoints(f.points.map(p => new T.Vector2(...p))).expandByScalar(18);
+      const size = box.getSize(new T.Vector2());
+      each(box.min.x, box.min.y, size.x, size.y, (k, x, y) => {
+        const inside = H.insidePolygon(f.points, x, y);
+        const d = H.shoreDistance(f, x, y);
+        const bed = f.level - .4 - (inside ? 3.6 * T.MathUtils.smoothstep(d, 0, 12) : 0);
+        const skirt = T.MathUtils.lerp(9, 18, wet[k]);
+        const blend = inside ? 1 : 1 - T.MathUtils.smoothstep(d, field.step * .75, skirt);
+        pos.setY(k, T.MathUtils.lerp(pos.getY(k), bed, blend));
+        wet[k] = Math.max(wet[k], blend);
+        tint.fromBufferAttribute(colors, k).lerp(sand, blend * .65);
+        colors.setXYZ(k, tint.r, tint.g, tint.b);
       });
     }
     geometry.computeVertexNormals();

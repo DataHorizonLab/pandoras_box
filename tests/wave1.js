@@ -24,6 +24,54 @@
     }
   }
 
+  function waterGeometry(H, root, features, bounds, sample) {
+    const meshes = root.children.filter(child => child.material?.uniforms?.shore);
+    const waters = features.filter(f => f.water);
+    check(meshes.length === waters.length, "one surface per water feature");
+    waters.forEach((f, i) => {
+      const { geometry, material } = meshes[i];
+      const { position, uv, outside } = geometry.attributes;
+      check(material.transparent && !material.depthWrite, "translucent water");
+      check(material.polygonOffset && material.polygonOffsetFactor === -2 &&
+        material.polygonOffsetUnits === -2, "water depth bias");
+      if (f.polygon) {
+        check(material.uniforms.shore.value === 1, "basin shader");
+        if (f.source.id === "water:wild_lake") {
+          check(f.points.length === 64, "smooth lake");
+          check(f.source.polygon.every(([x, y], j) =>
+            Math.hypot(f.points[j * 4][0] - x, f.points[j * 4][1] - y) < .001), "recorded knots");
+          const edges = Array.from({ length: uv.count }, (_, j) => uv.getX(j));
+          check(edges.some(v => v > .99) && edges.includes(0), "shore and deep interior");
+        }
+        if (f.source.kind === "sea") {
+          check(f.points.every(([x, y]) => x <= bounds.maxX && y <= bounds.maxY), "sea within map");
+        }
+        return;
+      }
+      if (f.source.id === "water:mountain_spring") check(f.pool?.spring, "spring pool");
+      for (let j = 0; j < position.count; j++) {
+        const fade = uv.getY(j);
+        check(fade >= 0 && fade <= 1, "bounded join fade");
+        const x = position.getX(j) + bounds.minX + bounds.w / 2;
+        const y = position.getZ(j) + bounds.minY + bounds.h / 2;
+        if (outside.getX(j) < -.01) {
+          const lake = [f.pool, f.startJoin, f.endJoin].find(b => b?.polygon && H.insidePolygon(b.points, x, y));
+          if (lake) check(!fade && Math.abs(position.getY(j) - lake.level - 1) < .001, "submerged join");
+        }
+        if (uv.getX(j) || fade < 1) continue;
+        const floor = sample(x, y);
+        check(Math.abs(position.getY(j) - floor - 1.4) < .01, "channel depth");
+        if (uv.getY(j - 1) === 1) check(Math.abs(position.getY(j - 1) - floor - .6) < .01, "tucked bank");
+      }
+    });
+    for (const water_quality of ["stagnant", "foul"]) {
+      const m = H.waterMaterial({ water_quality }, { value: 0 });
+      check(m.uniforms.speed.value < .2 && m.uniforms.base.value.getHex() === H.palette[water_quality],
+        "slow muted water");
+      m.dispose();
+    }
+  }
+
   function geometry(ctx) {
     const H = V.hd2d;
     const T = H.THREE;
@@ -37,10 +85,7 @@
     const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
     H.grow(root, ctx, bounds, features, place);
     H.buildPaths(root, ctx, bounds, features, sample, { value: 0 });
-    for (const mesh of root.children.filter(child => child.material?.uniforms?.shore)) {
-      const m = mesh.material;
-      check(m.polygonOffset && m.polygonOffsetFactor === -2 && m.polygonOffsetUnits === -2, "water depth bias");
-    }
+    waterGeometry(H, root, features, bounds, sample);
     const props = H.buildProps(root, ctx, place, () => true);
     const camera = new T.PerspectiveCamera(32);
     const core = Object.create(H.SceneCore.prototype);

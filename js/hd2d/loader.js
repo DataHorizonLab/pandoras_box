@@ -4,7 +4,7 @@
   const V = global.AgentpiaViewer;
   const H = V.hd2d = {};
   const modules = [
-    "palette", "terrain", "water_shader", "water_roads", "camp_props", "vegetation",
+    "palette", "terrain", "water_shader", "spring", "water_roads", "camp_props", "vegetation",
     "construction_stages", "diorama_props", "sunbeams", "sky_lighting", "scene_core", "camera_hud", "sprite_equipment",
     "pixel_sprites", "residents", "weather_fx", "speech_overlay", "post_fx", "hd2d_backend",
   ];

@@ -2,7 +2,7 @@
 
 // Run as a test module over HTTP after the viewer has loaded the HD-2D scripts.
 const limits = {
-  camp_props: 160, vegetation: 150, construction_stages: 170, sky_lighting: 170, sunbeams: 105, water_shader: 85,
+  camp_props: 160, vegetation: 150, construction_stages: 170, sky_lighting: 170, sunbeams: 105, water_shader: 125, water_roads: 250, terrain: 230,
   scene_core: 175, camera_hud: 220, pixel_sprites: 280, sprite_equipment: 260, residents: 250,
   weather_fx: 240, speech_overlay: 200, post_fx: 240, hd2d_backend: 260,
 };
