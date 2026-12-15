@@ -274,7 +274,7 @@
     const humanProjects = records.map(p => ({ x: 1, y: 2, status: "under_construction", ...p }));
     const props = H.buildProps(root, { locs: [], humanProjects }, () => new T.Vector3(), () => true);
     check(root.children.map(g => g.userData.constructionStage).join() === "0,1,2,3", "recorded stages");
-    check(new Set(root.children.map(g => g.children.length)).size === 4, "distinct models");
+    check(new Set(root.children.map(g => g.getObjectsByProperty("isMesh", true).length)).size === 4, "distinct models");
     H.clear(root);
     props.glass.dispose();
   }

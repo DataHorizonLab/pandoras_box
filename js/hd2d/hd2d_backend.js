@@ -13,7 +13,7 @@
     const sample = H.buildTerrain(root, ctx, bounds, features);
     const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
     H.buildPaths(root, ctx, bounds, features, sample, time);
-    H.grow(root, ctx.spSnap.layers || {}, place);
+    H.grow(root, ctx, bounds, features, place);
     const props = H.buildProps(root, ctx, place, enabled);
     const updatePeople = H.residents(root, core.camera);
     const village = ctx.locs.filter(l => H.positioned(l) && l.active !== false);

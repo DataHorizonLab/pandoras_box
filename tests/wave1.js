@@ -35,7 +35,7 @@
     check(ground.map.image.width === 128 && ground.map.wrapS === T.RepeatWrapping &&
       ground.map.minFilter === T.NearestFilter && ground.vertexColors, "pixel terrain");
     const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
-    H.grow(root, ctx.spSnap.layers || {}, place);
+    H.grow(root, ctx, bounds, features, place);
     H.buildPaths(root, ctx, bounds, features, sample, { value: 0 });
     for (const mesh of root.children.filter(child => child.material?.uniforms?.shore)) {
       const m = mesh.material;
@@ -113,6 +113,67 @@
     check(!root.children.length, "scene cleanup");
   }
 
+  function grounding() {
+    const H = V.hd2d;
+    const T = H.THREE;
+    const root = new T.Group();
+    const place = p => new T.Vector3(p.x, 0, p.y);
+    const keys = ["lean_to", "crude_shelter", "hearth", "well", "timber_house", "stone_house",
+      "granary", "workshop", "library", "clinic", "cafe"];
+    const locs = keys.map(asset_key => ({ id: asset_key, asset_key, x: 0, y: 0, condition: "worn" }));
+    locs.push({ ...locs[0], id: "broken", status: "ruined" }, { ...locs[4], id: "lost", durability: 0 });
+    const props = H.buildProps(root, { locs, spSnap: {} }, place, () => true);
+    for (const [id, model] of props.roots) {
+      const bounds = new T.Box3().setFromObject(model);
+      check(bounds.min.y <= -28, id + " retaining base");
+      if (["broken", "lost"].includes(id)) {
+        check(!model.userData.cutaway && bounds.max.y <= 22, "low roofless ruin");
+      }
+    }
+    for (const asset_key of keys.slice(0, 8)) {
+      const shapes = new Set();
+      for (const progress of [0, .3, .7, .95]) {
+        const site = new T.Group();
+        root.add(site);
+        H.buildConstructionStage(site, { asset_key }, progress);
+        check(new T.Box3().setFromObject(site).min.y === -28, asset_key + " site base");
+        const meshes = site.getObjectsByProperty("isMesh", true);
+        shapes.add(JSON.stringify(meshes.map(m => [m.geometry.parameters, m.position.toArray()])));
+        for (const m of meshes.filter(m => m.geometry.parameters.width === Math.hypot(36, 22))) {
+          const eave = m.localToWorld(new T.Vector3(Math.sign(m.position.x) * Math.hypot(36, 22) / 2, 0, 0));
+          const top = asset_key === "crude_shelter" ? 30 : 40;
+          check(Math.abs(eave.y - top) < 1e-6 && Math.abs(Math.abs(eave.x) - 36) < 1e-6, "seated rafters");
+        }
+      }
+      check(shapes.size === 4, asset_key + " progression");
+    }
+    H.clear(root);
+    props.glass.dispose();
+    const bounds = { minX: 0, minY: 0, maxX: 800, maxY: 800, w: 800, h: 800 };
+    const blocked = [100, 160, 300, 450, 600].map(x => ({ x, y: 200 }));
+    const layers = { forests: blocked, brush: blocked, minerals: blocked,
+      roads: [{ points: [[300, 50], [300, 500]] }],
+      water: [{ points: [[450, 50], [450, 500]] },
+        { polygon: [[520, 100], [680, 100], [680, 300], [520, 300]] }] };
+    const ctx = { locs: [blocked[0]], spSnap: { layers } };
+    H.grow(root, ctx, bounds, H.paths(ctx), place);
+    check(!root.children.length, "yard, road, river and lake exclusions");
+    layers.forests = [{ id: "forest:w005", x: 400, y: 650, cleared: true }];
+    H.grow(root, ctx, bounds, H.paths(ctx), place);
+    const slope = H.felledPile({ x: 0, y: 0 }, p => new T.Vector3(p.x, p.x * .3, p.y));
+    check(slope.rotation.y === Math.PI / 2 && slope.position.y < 0, "logs follow contour");
+    H.clear(slope);
+    const pile = root.children.find(m => m.isGroup);
+    check(root.children.filter(m => m.isInstancedMesh).length === 2, "stump and cut surface");
+    check(pile?.children.filter(m => m.geometry.parameters.height === 24).length === 3, "felled timber");
+    H.clear(root);
+    const bridge = { points: [[100, 100], [200, 100]] };
+    H.buildPaths(root, { spSnap: { layers: { bridges: [bridge] } } }, bounds, [], () => 0, { value: 0 });
+    check(new T.Box3().setFromObject(root).min.y === -16, "bridge posts reach 20 below deck");
+    H.clear(root);
+  }
+
+  grounding();
   speech();
   const ctx = V.worldContext.buildWorldContext();
   check(ctx.hasSpatial && ctx.day === V.worldContext.worldUI.day, "daily spatial projection");

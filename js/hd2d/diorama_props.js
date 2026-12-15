@@ -7,14 +7,6 @@
   const box = H.box;
   const sides = [-1, 1];
 
-  function roof(group, color, height) {
-    for (const side of sides) {
-      const panel = box(group, color, 49, 5, 62, 21 * side, height + 11, 0);
-      panel.rotation.z = -side * .52;
-    }
-    box(group, P.wood, 5, 5, 64, 0, height + 23, 0);
-  }
-
   function furnish(group, key, sleep) {
     const wood = P.wood;
     const oak = 0xc48851;
@@ -22,6 +14,17 @@
     for (const side of sides) {
       box(group, wood, 76, 4, 3, 0, 8, side * 24);
       box(group, wood, 3, 4, 47, side * 36, 8, 0);
+    }
+    if (key === "granary") {
+      for (const x of [-26, 22]) {
+        H.crate(group, x, -14, 6.5);
+        H.crate(group, x, -14, 16.5);
+        H.grain(group, x, 31);
+      }
+      H.crate(group, -13, 31);
+      H.crate(group, -13, 31, 10);
+      group.userData.interiorSlots = [-22, 0, 22].map(x => new T.Vector3(x, 6.5, 6));
+      return;
     }
     box(group, P.stone, 16, 12, 8, 24, 12, -18);
     box(group, 0x402c32, 11, 8, 2, 24, 11, -14);
@@ -59,29 +62,37 @@
     const library = key === "library";
     const workshop = ["smithy", "workshop"].includes(key);
     const cafe = ["cafe", "tavern", "shop"].includes(key);
-    const shelter = ["shelter", "crude_shelter", "bivouac", "lean_to"].includes(key);
-    const home = shelter || privateHome || ["home", "house"].includes(key);
-    const height = library ? 56 : shelter ? 30 : 40;
-    const wall = worn ? 0xb69172 : workshop ? 0xbb8959 : 0xffdfab;
+    const store = key === "granary";
+    const stone = key === "stone_house";
+    const home = !store && (privateHome || stone || key === "timber_house" || ["home", "house"].includes(key));
+    const height = library ? 56 : 40;
+    const finishes = { stone_house: 0xb5afa3, timber_house: 0x9e6a3f, granary: 0xb47d46 };
+    const wall = finishes[key] ?? (worn ? 0xb69172 : workshop ? 0xbb8959 : 0xffdfab);
     const group = new T.Group();
     group.userData.isRoof = true;
     root.userData.cutaway = group;
     root.add(group);
+    box(root, P.stone, 80, 34, 54, 0, -11, 0);
     furnish(root, key, home);
     for (const s of sides) {
-      if (key !== "lean_to" || s < 0) {
-        box(group, wall, 74, height - 9, 3, 0, (height + 9) / 2, s * 24);
-        box(group, P.wood, 84, 3, 4, 0, height, s * 26);
+      const step = store || key === "timber_house" ? 4 : height - 9;
+      for (let y = 9; y < height; y += step) {
+        const h = Math.min(step, height - y);
+        const thickness = 3 + (y % 8 === 1 ? 1 : 0);
+        box(group, wall, 74, h, thickness, 0, y + h / 2, s * 24);
+        box(group, wall, thickness, h, 46, s * 36, y + h / 2, 0);
+        if (key === "timber_house") {
+          for (const e of sides) box(group, 0xbe8954, 6, h, 8, s * 36, y + h / 2, e * 24);
+        }
       }
-      box(group, wall, 3, height - 9, 46, s * 36, (height + 9) / 2, 0);
-      box(group, P.wood, 5, 3, 56, s * 36, height, 0);
-    }
-    for (let i = 0; i < 3; i++) box(root, 0xa06540, 21, 6 - i, 3, 0, 3 - i / 2, 28 + i * 3);
-    box(root, P.stone, 80, 5, 54, 0, 3, 0);
-    if (key !== "lean_to") box(group, P.wood, 14, 26, 3, 0, 19, 26);
-    for (const s of sides) {
+      box(group, P.wood, 80, 3, 5, 0, height - 1.5, s * 24);
+      box(group, P.wood, 5, 3, 52, s * 36, height - 1.5, 0);
       for (const end of sides) box(group, P.wood, 5, height, 5, s * 36, height / 2, end * 24);
-      if (key === "lean_to") continue;
+      if (store) {
+        box(group, P.wood, 4, height, 4, s * 36, height / 2, 35);
+        box(group, P.wood, 5, 3, 14, s * 36, height - 1.5, 30);
+        continue;
+      }
       for (const y of library ? [19, 39] : [22]) {
         box(group, P.wood, 17, 16, 3, s * 21, y, 26);
         for (const edge of sides) box(group, P.slate, 4, 14, 2, s * 21 + edge * 10, y, 28);
@@ -89,9 +100,12 @@
         box(group, P.wood, 2, 13, 2, s * 21, y, 29);
       }
     }
-    if (key === "lean_to") {
-      box(group, P.straw, 84, 5, 61, 0, height + 4, 0).rotation.x = .13;
-      return;
+    for (let i = 0; i < 3; i++) box(root, 0xa06540, 21, 6 - i * 2, 3, 0, 3 - i, 28 + i * 3);
+    box(group, P.wood, store ? 24 : 14, 26, 3, 0, 19, 26);
+    if (home) {
+      H.logs(root, -24, 33);
+      if (stone) H.bucket(root, 23, 34);
+      else H.barrel(root, 23, 35);
     }
     const gable = new T.Shape();
     gable.moveTo(-38, 0);
@@ -100,19 +114,75 @@
     const attic = new T.ExtrudeGeometry(gable, { depth: 50, bevelEnabled: false });
     H.mesh(group, attic, new T.MeshStandardMaterial({ color: wall })).position.set(0, height, -25);
     const tile = workshop ? P.wood : home || cafe ? P.tile : P.slate;
-    roof(group, shelter ? P.straw : worn ? 0x795542 : tile, height);
-    box(group, P.stone, 10, 32, 10, 24, height + 13, -16);
-    box(group, P.wood, 12, 3, 12, 24, height + 29, -16);
+    H.pitchedRoof(group, worn ? 0x795542 : tile, height, 4, store);
+    if (store) {
+      box(group, P.wood, 76, 3, 4, 0, height - 1.5, 35);
+      return;
+    }
+    box(group, P.stone, 10, height + 10, 10, 24, height / 2 + 22, -18);
+    box(group, P.wood, 12, 3, 12, 24, height + 28.5, -18);
     if (cafe) {
       for (let i = -3; i <= 3; i++) {
-        box(group, i % 2 ? P.tile : 0xffecbb, 10, 3, 16, i * 10, 28, 34).rotation.x = .3;
+        box(group, i % 2 ? P.tile : 0xffecbb, 10, 3, 16, i * 10, 28, 32).rotation.x = .3;
       }
     }
     if (key === "clinic") {
-      box(group, 0xbc3824, 16, 5, 2, 0, 41, 27);
-      box(group, 0xbc3824, 5, 16, 2, 0, 41, 27);
+      box(group, 0xbc3824, 16, 5, 2, 0, 41, 25);
+      box(group, 0xbc3824, 5, 16, 2, 0, 41, 25);
     }
-    if (worn) box(group, P.wood, 25, 4, 3, 21, 18, 31).rotation.z = .5;
+    if (worn) box(group, P.wood, 25, 4, 3, 21, 18, 25.5).rotation.z = .5;
+  }
+
+  function shelter(root, lean) {
+    const deck = H.deck(root, 0x987356);
+    const frame = new T.Group();
+    frame.userData.isRoof = true;
+    root.userData.cutaway = frame;
+    deck.add(frame);
+    root.userData.interiorSlots = [-6, 12, 24].map(x => new T.Vector3(x, 6, 7));
+    if (lean) {
+      H.leanFrame(frame);
+      for (let z = -7; z <= 13; z += 2) box(deck, z % 4 === 1 ? P.straw : 0xbb914c, 30, 1, 2, -13, .5, z);
+    } else {
+      for (const s of sides) {
+        box(frame, 0xb88557, 4, 24, 48, s * 36, 12, 0);
+        box(frame, 0xb88557, 28, 24, 4, s * 22, 12, 24);
+        for (const e of sides) box(frame, P.wood, 6, 24, 6, s * 36, 12, e * 24);
+        box(frame, P.wood, 76, 3, 5, 0, 22.5, s * 24);
+      }
+      box(frame, 0xb88557, 72, 24, 4, 0, 12, -24);
+      for (const s of sides) box(frame, P.wood, 5, 3, 48, s * 36, 22.5, 0);
+      H.pitchedRoof(frame, P.straw, 24);
+      box(deck, P.wood, 16, 4, 28, -24, 2, -4);
+      box(deck, 0xe1bd7c, 16, 2, 28, -24, 5, -4);
+      const pit = new T.Group();
+      deck.add(pit);
+      pit.position.set(21, 0, 31);
+      pit.scale.setScalar(.29);
+      H.fire(pit);
+      for (let i = 0; i < 10; i++) box(pit, P.stone, 9, 6, 9, 17 * Math.sin(i * .628), 3, 17 * Math.cos(i * .628));
+    }
+    H.logs(deck, -24, 30);
+    H.bucket(deck, lean ? 26 : 37, 30);
+  }
+
+  function ruinedStructure(group, key) {
+    const ring = ["hearth", "well"].includes(key);
+    const deck = H.deck(group, 0x89796a, ring);
+    const w = ring ? 20 : 34;
+    for (const s of sides) {
+      box(deck, P.stone, w * 2, 4, 5, 0, 2, s * 19);
+      box(deck, P.stone, 5, 4, 38, s * w, 2, 0);
+      for (const e of sides) {
+        const h = 10 + s * 3 + e * 2;
+        box(deck, P.wood, 5, h, 5, s * w, h / 2, e * 19);
+      }
+      box(deck, P.wood, w * 1.5, 5, 5, 0, 2.5, s * 7).rotation.y = s * .18;
+    }
+    for (let i = 0; i < 12; i++) {
+      const rock = H.mesh(deck, new T.DodecahedronGeometry(3), new T.MeshStandardMaterial({ color: P.stone }));
+      rock.position.set(Math.sin(i * 4) * (w - 3), 2, Math.cos(i) * 15);
+    }
   }
 
   function outdoor(group, key) {
@@ -123,21 +193,8 @@
       box(group, P.wood, 86, 4, 56, 0, 2, 0);
       for (let z = -20; z <= 20; z += 10) box(group, z % 20 ? P.moss : P.grass, 78, 6, 6, 0, 6, z);
     } else if (key === "well" || key === "hearth") {
-      const well = key === "well";
-      const rim = new T.CylinderGeometry(20, 21, well ? 18 : 6, 10);
-      H.mesh(group, rim, new T.MeshStandardMaterial({ color: P.stone })).position.y = well ? 9 : 3;
-      const center = new T.CylinderGeometry(14, 14, 2, 10);
-      const surface = new T.MeshStandardMaterial({ color: well ? P.clear : 0x53362d });
-      if (!well) {
-        group.userData.light = "fire";
-        surface.emissive.setHex(0xff641a);
-        surface.emissiveIntensity = 3;
-      }
-      H.mesh(group, center, surface).position.y = well ? 18 : 6;
-      if (well) {
-        for (const s of sides) box(group, P.wood, 4, 42, 4, 18 * s, 21, 0);
-        box(group, P.wood, 48, 5, 5, 0, 42, 0);
-      }
+      if (key === "hearth") group.userData.light = "fire";
+      H.ring(H.deck(group, P.stone, true), key === "well");
     } else return false;
     return true;
   }
@@ -152,7 +209,7 @@
       group.position.copy(place(item));
       const w = (item.width || 90) / 100;
       const d = (item.height || 60) / 76;
-      group.scale.set(w, Math.min(w, d), d);
+      group.scale.set(w, Math.max(1, Math.min(w, d)), d);
       return group;
     }
     for (const loc of ctx.locs) {
@@ -163,8 +220,9 @@
       const key = String(raw.asset_key || raw.visual_type || "").toLowerCase();
       const group = foundation(loc);
       const worn = (raw.durability ?? 100) < 50 || raw.condition === "worn";
-      if (!outdoor(group, key)) dwelling(group, key, home, glass, worn);
-      if (raw.status === "ruined" || raw.durability === 0) group.scale.y *= .32;
+      if (raw.status === "ruined" || raw.durability === 0) ruinedStructure(group, key);
+      else if (["lean_to", "crude_shelter", "shelter", "bivouac"].includes(key)) shelter(group, key === "lean_to");
+      else if (!outdoor(group, key)) dwelling(group, key, home, glass, worn);
       group.traverse(node => {
         if (node.isMesh) node.userData.pickTarget = { kind: "location", id: loc.id };
       });
@@ -174,9 +232,9 @@
       roots.set(loc.id, group);
     }
     for (const project of ctx.humanProjects || []) {
-      if (!H.positioned(project) || !["under_construction", "gathering_materials"].includes(project.status)) continue;
-      const ratio = H.projectProgress(project);
-      if (ratio !== null && ratio < 1) H.buildConstructionStage(foundation(project), project, ratio);
+      if (H.positioned(project) && H.activeSite(project)) {
+        H.buildConstructionStage(foundation(project), project, H.projectProgress(project));
+      }
     }
     function setCutaway(enabled) {
       for (const group of roots.values()) {

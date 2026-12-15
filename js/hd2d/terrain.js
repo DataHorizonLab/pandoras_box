@@ -5,7 +5,7 @@
   const P = H.palette;
   const clamp = T.MathUtils.clamp;
 
-  function inside(polygon, x, y) {
+  H.insidePolygon = (polygon, x, y) => {
     let odd = false;
     let [ax, ay] = polygon.at(-1);
     for (const [bx, by] of polygon) {
@@ -14,10 +14,10 @@
       ay = by;
     }
     return odd;
-  }
+  };
 
   function coverage(zone, x, y) {
-    if (zone.polygon) return inside(zone.polygon, x, y) ? 1 : 0;
+    if (zone.polygon) return H.insidePolygon(zone.polygon, x, y) ? 1 : 0;
     if (!H.positioned(zone)) return 0;
     if (zone.radius > 0) {
       return 1 - T.MathUtils.smoothstep(Math.hypot(x - zone.x, y - zone.y) / zone.radius, 0, 1);
@@ -162,7 +162,7 @@
         colors.setXYZ(k, colors.getX(k) * shade, colors.getY(k) * shade, colors.getZ(k) * shade);
       });
     }
-    for (const loc of ctx.locs) {
+    for (const loc of [...ctx.locs, ...(ctx.humanProjects || []).filter(H.activeSite)]) {
       if (!H.positioned(loc) || loc.active === false) continue;
       const w = (loc.width || 90) + field.step * 2;
       const h = (loc.height || 60) + field.step * 2;
@@ -172,7 +172,7 @@
     for (const f of features.filter(f => f.polygon)) {
       f.level = Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
       all((k, x, y) => {
-        if (!inside(f.points, x, y)) return;
+        if (!H.insidePolygon(f.points, x, y)) return;
         pos.setY(k, f.level - 4);
         wet[k] = 1;
       });

@@ -16,80 +16,137 @@
     return null;
   };
 
-  function crate(g, x, z, floor) {
-    box(g, oak, 13, 10, 10, x, floor + 5, z);
-    for (const s of sides) box(g, wood, 2, 11, 11, x + s * 5, floor + 5, z);
-    box(g, straw, 12, 1, 1, x, floor + 5, z + 5).rotation.z = .65;
-  }
-
-  function supplies(g) {
-    box(g, 0xb88659, 94, 2, 66, 0, 1, 0);
+  H.pitchedRoof = (g, color, wallTop, stage = 4, porch = false) => {
+    const length = Math.hypot(36, 22);
+    const pitch = Math.atan2(22, 36);
+    const front = porch ? 38 : 30;
     for (const s of sides) {
-      for (const e of sides) box(g, wood, 3, 15, 3, s * 42, 8, e * 28);
-      box(g, straw, 84, 1, 1, 0, 12, s * 28);
-      box(g, straw, 1, 1, 56, s * 42, 12, 0);
+      const angle = -s * pitch;
+      for (const z of (porch ? [-24, -12, 0, 12, 24, 35] : [-24, -12, 0, 12, 24])) {
+        box(g, wood, length, 3, 3, s * 18, wallTop + 11, z).rotation.z = angle;
+      }
+      const end = stage === 2 ? 0 : stage === 3 ? front - 8 : front;
+      for (let z = -30; z < end; z += 10) {
+        const depth = Math.min(10, end - z);
+        const panel = box(g, color, length + 8, 4, depth, s * 18 - 3.5 * Math.sin(angle),
+          wallTop + 11 + 3.5 * Math.cos(angle), z + depth / 2);
+        panel.rotation.z = angle;
+      }
     }
-    for (const [y, z] of [[5, 6], [5, 12], [10, 9]]) {
-      const log = H.mesh(g, new T.CylinderGeometry(3, 3, 36, 8), new T.MeshStandardMaterial({ color: wood }));
-      log.position.set(-18, y, z);
-      log.rotation.z = Math.PI / 2;
-    }
-    for (const [x, y, z] of [[11, 5, -10], [20, 5, -11], [16, 5, -3], [16, 10, -8]]) {
-      const rock = H.mesh(g, new T.DodecahedronGeometry(6), new T.MeshStandardMaterial({ color: stone }));
-      rock.position.set(x, y, z);
-      rock.scale.y = .68;
-    }
-    crate(g, 25, 13, 2);
-  }
+    box(g, wood, 5, 6, front + 30, 0, wallTop + 24, (front - 30) / 2);
+  };
 
-  function ladder(g, height) {
+  H.leanFrame = (g, stage = 4) => {
+    for (const s of sides) {
+      box(g, wood, 4, 24, 4, s * 30, 12, 18);
+      box(g, oak, 3, 9, 3, s * 27, 20, 18).rotation.z = s * .65;
+      box(g, straw, 5, 2, 5, s * 30, 22, 18);
+    }
+    box(g, wood, 72, 4, 4, 0, 24, 18);
+    if (stage < 2) return;
+    const length = Math.hypot(42, 24);
+    const angle = -Math.atan2(24, 42);
+    for (const x of [-32, -16, 0, 16, 32]) {
+      box(g, oak, 3, 3, length, x, 12, -3).rotation.x = angle;
+    }
+    for (let x = -36; x < (stage === 2 ? 0 : stage === 3 ? 27 : 36); x += 9) {
+      box(g, straw, 9, 5, length + 6, x + 4.5, 12 + 4 * Math.cos(angle),
+        -3 + 4 * Math.sin(angle)).rotation.x = angle;
+    }
+  };
+
+  function ladder(g, top) {
     const frame = new T.Group();
     g.add(frame);
-    frame.position.set(-21, 1, 28 + height * .28);
-    frame.rotation.x = -.28;
+    frame.position.set(-21, 0, 36);
+    frame.rotation.x = -Math.atan2(12, top);
+    const height = Math.hypot(top, 12);
     for (const s of sides) box(frame, oak, 2, height, 2, s * 6, height / 2, 0);
     for (let y = 4; y < height; y += 6) box(frame, straw, 12, 2, 2, 0, y, 0);
   }
 
-  function shell(g, finished) {
-    const h = finished ? 34 : 16;
-    for (const s of sides) {
-      box(g, 0xffdb9d, 3, h, 48, s * 36, 5 + h / 2, 0);
-      box(g, 0xffdb9d, 28, h, 3, s * 22, 5 + h / 2, 24);
-      for (const z of [-26, -13, 0, 13, 26]) {
-        box(g, oak, 48, 3, 3, s * 20, 51, z).rotation.z = -s * .5;
-      }
-      for (let z = -25; z <= (finished ? 25 : -5); z += 10) {
-        box(g, tile, 50, 4, 10, s * 21, 54, z).rotation.z = -s * .5;
-      }
-    }
-    box(g, 0xeec489, 72, h, 3, 0, 5 + h / 2, -24);
-    box(g, wood, 4, 4, 62, 0, finished ? 66 : 62, 0);
-    if (finished) {
-      box(g, wood, 16, 34, 3, 0, 22, 24);
-      ladder(g, 28);
-      crate(g, 22, 32, 0);
-    } else {
-      for (const x of [-40, 0, 40]) box(g, oak, 2, 48, 2, x, 24, 36);
-      for (const y of [16, 32]) box(g, straw, 86, 2, 10, 0, y, 32);
-      for (const s of sides) box(g, wood, 48, 2, 2, s * 20, 17, 36).rotation.z = s * .6;
+  function stones(g) {
+    for (const [x, z] of [[11, -10], [20, -11], [16, -3]]) {
+      box(g, stone, 8, 6, 7, x, 3, z).rotation.y = x;
     }
   }
+
+  function supplies(g, ring, shelter) {
+    if (ring) {
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        box(g, wood, 2, 10, 2, 24 * Math.sin(a), 5, 24 * Math.cos(a));
+      }
+      stones(g);
+      return H.bucket(g, 21, 18);
+    }
+    H.logs(g, -18, 9, 32);
+    for (const s of sides) {
+      for (const e of sides) box(g, wood, 3, 15, 3, s * 42, 7.5, e * 28);
+      box(g, straw, 84, 1, 1, 0, 12, s * 28);
+      box(g, straw, 1, 1, 56, s * 42, 12, 0);
+    }
+    if (shelter) {
+      for (const z of [-14, -10, -6]) box(g, oak, 40, 2, 2, -13, 1, z);
+      box(g, straw, 14, 9, 28, 23, 4.5, 0);
+      for (const z of [-7, 7]) box(g, wood, 15, 10, 2, 23, 5, z);
+    } else {
+      stones(g);
+      H.crate(g, 25, 13);
+    }
+  }
+
+  function frame(g, key, stage, hut) {
+    const top = hut ? 24 : 34;
+    const store = key === "granary";
+    const wall = hut ? 0xb88557 : key === "stone_house" ? 0xb5afa3 : 0x9e6a3f;
+    const h = stage === 3 ? top - 3 : top / 2;
+    for (const s of sides) {
+      for (const e of sides) {
+        box(g, wood, 5, top, 5, s * 36, top / 2, e * 24);
+        if (hut) box(g, straw, 6, 2, 6, s * 36, top - 4, e * 24);
+      }
+      box(g, wood, 80, 3, 5, 0, top - 1.5, s * 24);
+      box(g, wood, 5, 3, 48, s * 36, top - 1.5, 0);
+      if (stage === 1) continue;
+      box(g, wall, 3, h, 48, s * 36, h / 2, 0);
+      box(g, wall, 28, h, 3, s * 22, h / 2, 24);
+    }
+    if (store) {
+      for (const s of sides) box(g, wood, 4, top, 4, s * 36, top / 2, 35);
+      box(g, wood, 76, 3, 4, 0, top - 1.5, 35);
+    }
+    if (stage === 1 && hut) {
+      for (const z of [-24, 24]) box(g, oak, 4, 22, 4, 0, top + 11, z);
+      box(g, wood, 4, 4, 56, 0, top + 22, 0);
+    }
+    if (stage > 1) {
+      box(g, wall, 72, h, 3, 0, h / 2, -24);
+      H.pitchedRoof(g, hut ? straw : store ? H.palette.slate : key === "workshop" ? wood : tile, top, stage, store);
+    }
+    if (hut) return;
+    if (stage === 2) {
+      for (const x of [-40, 0, 40]) box(g, oak, 2, 42, 2, x, 21, 35);
+      for (const y of [12, 26]) box(g, straw, 86, 2, 10, 0, y, 32);
+    } else ladder(g, top);
+    if (stage === 3) H.crate(g, 22, 31);
+  }
+
+  H.activeSite = p => ["gathering_materials", "under_construction"].includes(p.status) &&
+    (H.projectProgress(p) ?? 1) < 1;
 
   H.buildConstructionStage = (group, project, progress) => {
     const stage = progress < .25 ? 0 : progress < .55 ? 1 : progress < .9 ? 2 : 3;
     group.userData.constructionStage = stage;
     group.userData.projectId = project.id;
-    if (!stage) return supplies(group);
-    box(group, stone, 80, 5, 54, 0, 2.5, 0);
-    for (const s of sides) {
-      for (const e of sides) box(group, wood, 5, 36, 5, s * 36, 23, e * 24);
-      box(group, wood, 80, 4, 5, 0, 40, s * 24);
-      box(group, wood, 5, 4, 48, s * 36, 40, 0);
-    }
-    if (stage === 1) {
-      ladder(group, 44);
-      for (const y of [7, 10, 13]) box(group, oak, 34, 3, 10, 13, y, 12);
-    } else shell(group, stage === 3);
+    const key = project.asset_key;
+    const ring = key === "well" || key === "hearth";
+    const shelter = key === "lean_to" || key === "crude_shelter";
+    const g = H.deck(group, stage ? stone : 0xb88659, ring);
+    if (!stage) return supplies(g, ring, shelter);
+    if (ring) return H.ring(g, key === "well", stage);
+    if (key === "lean_to") H.leanFrame(g, stage);
+    else frame(g, key, stage, shelter);
+    if (shelter && stage === 3) H.logs(g, -22, 31);
   };
 })(window.AgentpiaViewer.hd2d);

@@ -1,0 +1,184 @@
+#immersiveNav, .shell-panel, .shell-toast { display: none; }
+header .shell-return {
+  order: -1;
+  background: #f1d699;
+  color: #24332e;
+  font-weight: 700;
+  border-radius: 20px;
+}
+.immersive-world { overflow: hidden; }
+.immersive-world > header { display: none; }
+.immersive-world main { padding: 0; }
+.immersive-world #worldMapWrap {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  aspect-ratio: auto;
+  z-index: 1;
+  border: none;
+  border-radius: 0;
+}
+.immersive-world #worldMapSvg { aspect-ratio: auto; }
+.immersive-world .world-mode-status {
+  top: auto;
+  bottom: 14px;
+  left: 14px;
+  z-index: 2;
+}
+.immersive-world .hd-cam-hud { inset: 0; }
+.immersive-world .hd-presets { top: 54px; right: 12px; }
+.immersive-world .hd-pad { bottom: 16px; right: 14px; }
+.immersive-world #worldTooltip { z-index: 60; }
+
+.immersive-world :is(#immersiveNav, .shell-panel, .shell-toast) {
+  position: fixed;
+  color: #fff5db;
+  background: #14212ee0;
+  border: 1px solid #d7b67480;
+  box-shadow: 0 6px 20px #0b172733;
+  backdrop-filter: blur(14px);
+}
+.immersive-world #immersiveNav {
+  display: flex;
+  align-items: center;
+  inset: 0 0 auto;
+  height: 44px;
+  padding: 4px 12px;
+  gap: 7px;
+  border-width: 0 0 1px;
+  z-index: 30;
+  white-space: nowrap;
+}
+#immersiveNav :is(select, button), .shell-head button {
+  background: #ffffff0d;
+  color: inherit;
+  border-color: #ead8aa40;
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 0 10px;
+  height: 33px;
+}
+#immersiveNav option { background: #182638; }
+#immersiveNav select { width: 17vw; max-width: 240px; min-width: 0; }
+#immersiveNav strong, .shell-clock {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  color: #efd298;
+  background: #d6ad581a;
+}
+.shell-clock {
+  font-variant-numeric: tabular-nums;
+  background: #0e192877;
+  color: #fff6df;
+}
+#immersiveNav [data-drawer="info"] { margin-left: auto; }
+#immersiveNav button:is(:hover, [aria-expanded="true"], [aria-pressed="true"]),
+.shell-head button:hover { background: #efd298; color: #14212e; }
+
+.immersive-world .shell-panel {
+  display: block;
+  top: 49px;
+  right: 0;
+  max-height: calc(100dvh - 54px);
+  padding: 0 10px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  z-index: 35;
+  visibility: hidden;
+  transform: translateY(-110%);
+  transition: transform .22s ease, visibility .22s;
+}
+.immersive-world :where(#shell-info).shell-panel {
+  width: min(390px, 92vw);
+  bottom: 5px;
+  z-index: 40;
+  transform: translateX(105%);
+  border-radius: 16px 0 0 16px;
+}
+#shell-controls {
+  width: min(960px, 98vw);
+  margin-inline: auto;
+  left: 0;
+}
+#shell-controls .toolbar { margin: 8px; }
+#shell-tabs { right: 6px; z-index: 36; }
+#shell-tabs .tabs { display: grid; gap: 6px; margin: 0; }
+#shell-tabs .tab-btn { text-align: left; }
+#shell-tabs .active { display: none; }
+.immersive-world .shell-panel.is-open {
+  visibility: visible;
+  transform: translate(0);
+}
+.shell-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  margin: 0 -10px 8px;
+  background: #1b2938;
+  color: #efd298;
+  font-weight: 700;
+}
+.shell-panel :is(.card, .timeline-bar, .kpi) { color: #343d34; }
+#shell-controls .world-head { flex-wrap: wrap; }
+.immersive-world .shell-toast:not([hidden]) {
+  display: block;
+  z-index: 25;
+  bottom: 52px;
+  left: 14px;
+  border-radius: 24px;
+  max-width: calc(100vw - 165px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  #immersiveNav [data-drawer] span { display: none; }
+}
+@media (max-width: 650px) {
+  #immersiveNav strong { display: none; }
+  .immersive-world #immersiveNav { padding: 3px 5px; gap: 3px; height: 40px; }
+  #immersiveNav :is(select, button) { padding: 0 4px; font-size: 12px; }
+  #immersiveNav button { min-width: 32px; }
+  #immersiveNav select { flex: 1; }
+  .shell-clock { padding: 3px; font-size: 10px; }
+  .immersive-world .hd-presets {
+    width: calc(100% - 24px);
+    max-width: 410px;
+    top: 46px;
+    overflow-x: auto;
+    touch-action: pan-x;
+  }
+  .immersive-world .hd-presets button { min-height: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .immersive-world .shell-panel { transition: none; }
+}
+
+.shell-reveal { display: none; }
+.immersive-world.shell-compact #immersiveNav,
+.immersive-world.shell-compact .hd-cam-hud { display: none; }
+.immersive-world.shell-compact .shell-reveal {
+  display: block;
+  position: fixed;
+  top: 6px;
+  left: 8px;
+  z-index: 30;
+  background: #14212ed9;
+  border: 1px solid #d7b67480;
+  color: #efd298;
+  border-radius: 12px;
+  font-size: 18px;
+}
+@media (max-width: 360px) {
+  #immersiveNav button { min-width: 27px; padding: 0 2px; }
+  .shell-clock { font-size: 9px; }
+}

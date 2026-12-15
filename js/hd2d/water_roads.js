@@ -82,7 +82,7 @@
       for (const side of [-1, 1]) {
         const z = side * width * .47;
         H.box(span, timber ? P.wood : P.slate, length, 2, 2, 0, 6, z);
-        for (const end of [-1, 1]) H.box(span, color, 3, 14, 3, end * length * .43, 0, z);
+        for (const end of [-1, 1]) H.box(span, color, 3, 27, 3, end * length * .48, -6.5, z);
       }
     });
   }
@@ -97,7 +97,7 @@
       const color = closed ? 0xaa4935 : f.source.surface === "stone" ? P.stone : 0xd5aa71;
       const material = f.water ? H.waterMaterial(f.source, time) :
         new T.MeshStandardMaterial({ color, side: T.DoubleSide });
-      ribbon(parent, bounds, f.points, f.width, (x, y) => sample(x, y) + (f.water ? 2.2 : .65), material);
+      ribbon(parent, bounds, f.points, f.width, (x, y) => sample(x, y) + (f.water ? 1.2 : .65), material);
     }
     for (const br of ctx.spSnap.layers?.bridges || []) bridge(parent, bounds, sample, br);
   };
