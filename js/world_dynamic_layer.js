@@ -16,12 +16,13 @@
     return "";
   }
 
-  function personArt(p, x, y, ghost = false, walkPhase = 0) {
+  function personArt(p, x, y, ghost = false, walkPhase = 0, eq = null) {
     const id = attr(p.a.id);
     const name = attr(p.a.name);
     const sel = worldUI.selectionKind === "agent" && V.state.selectedAgentName === p.a.name;
     const coats = ["#527e9d", "#b7654e", "#6a8a4f", "#8974a5", "#b28a43"];
-    const coat = coats[S.hashArt(p.a.id) % coats.length];
+    const baseCoat = coats[S.hashArt(p.a.id) % coats.length];
+    const coat = V.worldResidentCard ? V.worldResidentCard.getOutfitColor(eq, baseCoat) : baseCoat;
     const hairs = ["#634937", "#413b36", "#8b593b", "#a37d50"];
     const hair = hairs[S.hashArt(p.a.id + "hair") % hairs.length];
     const isMoving = !ghost && p.intradayState === "moving";
@@ -42,7 +43,11 @@
     s += `<path d="M${(-4 + swing).toFixed(1)} -5l${(swing * 0.5).toFixed(1)} 5M${(4 - swing).toFixed(1)} -5l${(-swing * 0.5).toFixed(1)} 5" stroke="#554a42" stroke-width="4" stroke-linecap="round"/>`;
     s += `<path d="M-7 -14q7 -5 14 0l2 9h-18z" fill="${coat}" stroke="#574f40" stroke-width="1"/>`;
     s += `<path d="M-7 -13l${(-4 - swing * 0.4).toFixed(1)} 6M7 -13l${(4 + swing * 0.4).toFixed(1)} 6" stroke="#d3a982" stroke-width="3" stroke-linecap="round"/>`;
-    s += `<circle cx="0" cy="-21" r="8" fill="#edc6a2" stroke="#82654d" stroke-width=".8"/><path d="M-8 -21Q-10 -33 0 -32Q10 -32 8 -21L4 -25 -2 -23 -5 -25Z" fill="${hair}"/><circle cx="-2.8" cy="-20" r=".8" fill="#47382e"/><circle cx="2.8" cy="-20" r=".8" fill="#47382e"/><path d="M-2 -17q2 1.3 4 0" stroke="#ae7b68" stroke-width=".8" fill="none"/></g>`;
+    s += `<circle cx="0" cy="-21" r="8" fill="#edc6a2" stroke="#82654d" stroke-width=".8"/><path d="M-8 -21Q-10 -33 0 -32Q10 -32 8 -21L4 -25 -2 -23 -5 -25Z" fill="${hair}"/><circle cx="-2.8" cy="-20" r=".8" fill="#47382e"/><circle cx="2.8" cy="-20" r=".8" fill="#47382e"/><path d="M-2 -17q2 1.3 4 0" stroke="#ae7b68" stroke-width=".8" fill="none"/>`;
+    if (V.worldResidentCard && eq) {
+      s += V.worldResidentCard.renderPersonEquipmentSvg(eq, swing);
+    }
+    s += "</g>";
     if (sel || isMoving) {
       s +=
         `<text x="0" y="${(13 + bob).toFixed(1)}" font-size="9.5" font-weight="700" text-anchor="middle" fill="#38462e" stroke="#f6edce" stroke-width="3" paint-order="stroke">` +
@@ -98,7 +103,8 @@
             s += `<path d="M${pos.x} ${pos.y}L${pos.x + dx} ${pos.y + dy}" stroke="#536549" stroke-opacity=".65" stroke-width="1" stroke-dasharray="2 2"/><circle cx="${pos.x}" cy="${pos.y}" r="2.4" fill="#fff1c7" stroke="#51613f"/>`;
           }
           if (!ghost) speakerCoords.set(p.a.name, { x: pos.x + dx, y: pos.y + dy });
-          s += personArt(p, pos.x + dx, pos.y + dy, ghost, walkPhase + i * 1.1);
+          const eq = ctx.spSnap?.agents?.[p.a.id]?.equipment || null;
+          s += personArt(p, pos.x + dx, pos.y + dy, ghost, walkPhase + i * 1.1, eq);
         });
       }
     }

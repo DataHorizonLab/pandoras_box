@@ -37,6 +37,16 @@
     for (const [dk, dv] of Object.entries(wdata.dialogues_days || {})) {
       bundle.dialogues.by_day[dk] = dv;
     }
+
+    if (wdata.resident_daily_days && typeof wdata.resident_daily_days === "object") {
+      if (!bundle.resident_daily || typeof bundle.resident_daily !== "object") {
+        bundle.resident_daily = { by_day: {} };
+      }
+      if (!bundle.resident_daily.by_day) bundle.resident_daily.by_day = {};
+      for (const [dk, dv] of Object.entries(wdata.resident_daily_days)) {
+        bundle.resident_daily.by_day[dk] = dv;
+      }
+    }
   }
 
   async function fetchJson(url) {

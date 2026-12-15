@@ -62,6 +62,7 @@
       "</div>" +
       (p.candidate_location_ids?.length ? '<div class="muted" style="margin-bottom:6px;">複数候補場所: ' + V.esc(p.candidate_location_ids.join(", ")) + "</div>" : "") +
       '<div class="world-subtitle">状態（選択週終了時点）</div>' + bars +
+      (V.worldResidentCard ? V.worldResidentCard.buildResidentSectionsHtml(person, p, ctx) : "") +
       '<div class="world-subtitle">当日の移動履歴 (' + (p.movements?.length || 0) + ")</div>" +
       (p.movements?.length
         ? p.movements.map(m => {
