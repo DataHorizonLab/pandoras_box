@@ -32,7 +32,7 @@
       for (const z of [-h / 2, h / 2]) {
         const along = x * sin + z * cos;
         const across = Math.abs(x * cos - z * sin);
-        for (const y of [-60, 110]) {
+        for (const y of [-60, 280]) {
           const depth = (along + y) * Math.SQRT1_2;
           const vertical = Math.abs(y - along) * Math.SQRT1_2;
           distance = Math.max(distance, depth + 1.06 * Math.max(across / aspect, vertical) / tangent);
@@ -87,7 +87,7 @@
       const { w, h } = this.bounds;
       const overview = vp.camPreset === "overview";
       const village = vp.camPreset === "settlement";
-      const pitch = T.MathUtils.degToRad(overview ? 45 : village ? 29 : 20);
+      const pitch = T.MathUtils.degToRad(overview ? 45 : village ? 29 : 23);
       const tangent = Math.tan(T.MathUtils.degToRad(16));
       const fit = overview && overviewDistance(w, h, vp.yaw, this.aspect, tangent);
       const distance = (overview ? fit : village ? 480 : 240) / vp.zoom;
@@ -104,9 +104,10 @@
       this.pitch = T.MathUtils.lerp(this.pitch ?? pitch, pitch, k);
       this.yaw = T.MathUtils.lerp(this.yaw ?? vp.yaw, vp.yaw, k);
       // Shift the focal point down to expose the horizon with a narrow lens.
-      const shift = overview ? 0 : village ? .09 : .21;
+      const shift = overview ? 0 : village ? .09 : .18;
       this.shift = T.MathUtils.lerp(this.shift ?? shift, shift, k);
       const camera = this.camera;
+      camera.fov = T.MathUtils.lerp(camera.fov, overview || village ? 32 : 44, k);
       camera.far = Math.max(16000, this.distance * 3);
       camera.setViewOffset(this.aspect, 1, 0, -this.shift, this.aspect, 1);
       camera.position.setFromSphericalCoords(this.distance, Math.PI / 2 - this.pitch, this.yaw).add(this.target);
@@ -116,7 +117,7 @@
     }
 
     panDelta(dx, dy) {
-      const scale = 2 * this.distance * Math.tan(Math.PI * 16 / 180) * this.aspect / this.width;
+      const scale = 2 * this.distance * Math.tan(Math.PI * this.camera.fov / 360) * this.aspect / this.width;
       const cos = Math.cos(this.yaw);
       const sin = Math.sin(this.yaw);
       const forward = dy / Math.sin(this.pitch);
@@ -134,9 +135,11 @@
 
     lighting(minute, glass, weather, roots) {
       const day = this.skyFx.update(minute, weather, roots, this.sun, Math.hypot(this.bounds.w, this.bounds.h));
-      this.sky.intensity = .65 + day;
-      this.sky.color.setHex(0x809bef).lerp(new T.Color(0xfff8e0), day);
-      this.fill.intensity = .12 + day * .45;
+      this.sky.intensity = .42 + day;
+      this.sky.color.setHex(0x6577d6).lerp(new T.Color(0xfff8e0), day)
+        .lerp(new T.Color(0x8864ca), this.skyFx.dusk);
+      this.fill.color.setHex(0x647ddb).lerp(new T.Color(0xffb277), day * (1 - this.skyFx.dusk));
+      this.fill.intensity = .16 + day * .32;
       glass.emissiveIntensity = .08 + 2.7 * (1 - day);
       return day;
     }

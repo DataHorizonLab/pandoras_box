@@ -40,6 +40,7 @@
         this.weather = weather;
         time.daylight.value = core.lighting(minute, props.glass, weather, props.roots);
         core.renderer.shadowMap.needsUpdate = true;
+        props.setCutaway(Boolean(worldUI.cutaway));
         updatePeople(current, place, props.roots, enabled);
         const first = updatePeople.anchors.values().next().value;
         const selected = updatePeople.selected();
@@ -125,6 +126,7 @@
         const changed = world.people.tick(time.value);
         if (changed || Math.abs(core.yaw - yaw) > .002) core.renderer.shadowMap.needsUpdate = true;
         const t0 = performance.now();
+        core.skyFx.tick(time.value, core, dt);
         weather(core, world.weather, time.value);
         post.draw(core, ms);
         speech.draw(core.camera, world.people.anchors);
@@ -167,7 +169,7 @@
         previousSelection = selected;
         world.refresh(ctx);
         selectable.length = 0;
-        root.traverse(node => {
+        root.traverseVisible(node => {
           if (node.userData.pickTarget) selectable.push(node);
         });
         speech.refresh(ctx, world.people.anchors);
@@ -195,8 +197,8 @@
       },
       getDebugState() {
         return {
-          mode: "hd2d", camPreset: worldUI.camPreset, follow: worldUI.follow,
-          activeResidentCount: world?.people.anchors.size || 0, postFxEnabled: post.enabled,
+          mode: "hd2d", cutaway: Boolean(worldUI.cutaway), camPreset: worldUI.camPreset, follow: worldUI.follow,
+          activeResidentCount: world?.people.anchors.size || 0, postFxEnabled: post?.enabled ?? false,
           running: frame !== undefined || yieldTimer !== undefined,
         };
       },

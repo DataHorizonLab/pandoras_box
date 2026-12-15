@@ -2,7 +2,7 @@
 
 (function (V) {
   const { worldEl, worldUI } = V.worldContext;
-  const defaults = { yaw: -.18, camPreset: "character", follow: true };
+  const defaults = { yaw: -.18, camPreset: "character", follow: true, cutaway: false };
   Object.assign(worldUI, defaults);
   const host = worldEl("worldMapWrap");
   const select = worldEl("worldRenderMode");
@@ -94,6 +94,9 @@
   V.worldRenderMode = {
     render, resize, setMode,
     getDebugState: () => active.getDebugState?.() || { mode: "svg" },
+    refreshCutaway() {
+      if (ctx?.hasSpatial && active !== svg) render(ctx);
+    },
     preset(name) {
       Object.assign(worldUI, { camPreset: name, follow: name === "character", zoom: 1, panX: 0, panY: 0 });
       this.updateViewport(worldUI);

@@ -17,10 +17,11 @@
       },
       vertexShader: `
         varying vec3 point;
-        varying float across, vDist;
+        varying float across, vDist, slope;
         void main() {
           point = (modelMatrix * vec4(position, 1.)).xyz;
           across = uv.x;
+          slope = 1. - abs(normal.y);
           vDist = distance(cameraPosition, point);
           gl_Position = projectionMatrix * viewMatrix * vec4(point, 1.);
         }`,
@@ -28,7 +29,7 @@
         uniform float time, speed, shore, daylight;
         uniform vec3 base;
         varying vec3 point;
-        varying float across, vDist;
+        varying float across, vDist, slope;
         void main() {
           float t = time * speed;
           vec2 p = point.xz;
@@ -39,10 +40,18 @@
           vec3 eye = normalize(cameraPosition - point);
           float fresnel = pow(1. - max(dot(eye,n),0.), 3.);
           float glint = pow(max(dot(reflect(-eye,n),normalize(vec3(.25,.8,-.65))),0.),100.);
-          vec3 c = mix(base*(1.+.075*a), mix(vec3(.01,.28,.32),vec3(.12,.52,.82),fresnel), .14 + .52*fresnel);
-          float foam = smoothstep(.72,1.,abs(across)+.09*b+shore);
-          c += vec3(1.,.89,.62)*glint*speed*detail*.85;
-          c = mix(c,vec3(.74,.95,.9),foam*(.32+.12*a));
+          float edge = abs(across);
+          float clean = step(.9,speed);
+          vec3 depth = mix(vec3(.003,.092,.14),vec3(.016,.48,.29),smoothstep(.05,1.,edge));
+          vec3 c = mix(base,mix(depth,base,.32),clean)*(1.+.075*a);
+          c = mix(c,vec3(.49,.82,.96),fresnel*(.06+.59*clean));
+          float crest = sin(.25*p.x+t+a)+cos(.31*p.y-t+b);
+          float sparkle = smoothstep(1.87,2.,crest)*detail;
+          c += vec3(1.7,1.45,.94)*(glint*detail+sparkle)*clean*daylight;
+          float bank = mix(smoothstep(.72,1.,edge+.085*b),1.-smoothstep(.1,1.,edge),shore);
+          float falls = smoothstep(.025,.26,slope)*(.72+.28*b);
+          float foam = max(bank,falls)*(.52+.16*a+.08*b);
+          c = mix(c,vec3(.86,1.,.97),foam*(.24+.76*clean));
           gl_FragColor = vec4(c * mix(vec3(.09,.17,.32), vec3(1.), daylight),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

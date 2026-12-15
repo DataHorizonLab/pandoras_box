@@ -104,10 +104,19 @@
     }
   }
 
-  H.dress = (draw, slots, swing) => {
+  H.dress = (pixel, slots, swing) => {
+    // Snap both edges of each equipment patch to the new portrait grid.
+    const column = x => Math.round(x * 1.5);
+    const row = y => Math.round(y * 4 / 3);
+    const draw = (x, y, w, h, color) => pixel(column(x), row(y),
+      column(x + w) - column(x), row(y + h) - row(y), color);
     if (slots.outfit) outfit(draw, slots.outfit);
     if (slots.head) head(draw, slots.head);
-    if (slots.main_hand) main(draw, slots.main_hand, swing);
+    if (slots.main_hand) {
+      if (/lantern|shield/.test(slots.main_hand.key)) {
+        off((x, ...args) => draw(x + 10, ...args), slots.main_hand);
+      } else main(draw, slots.main_hand, swing);
+    }
     if (slots.off_hand) off(draw, slots.off_hand);
     const item = slots.accessory;
     if (!item) return;

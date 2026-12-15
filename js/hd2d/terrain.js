@@ -36,12 +36,14 @@
       const weight = coverage(zone, x, y);
       if (!weight) continue;
       const kind = zone.zone_type || zone.kind;
-      const ridge = ["mountain", "highland", "rock"].includes(kind);
+      const ridge = ["mountain", "highland", "rock", "hill"].includes(kind);
       const ground = { sand: P.sand, coast: P.sand, forest: P.moss, lowland: 0x719647, soil: 0xb8915a };
       const tint = ridge ? P.rock : ground[kind] ?? P.grass;
       color.lerp(new T.Color(tint), weight);
       const meters = Number(zone.elevation_hint ?? zone.elevation_m ?? (ridge ? 140 : 0));
-      if (Number.isFinite(meters)) height += clamp(meters, -60, 300) * .42 * weight;
+      if (!Number.isFinite(meters)) continue;
+      const rise = clamp(meters, -60, 300) * weight;
+      height += ridge ? rise * .672 - 1.5 * Math.sin(rise * .4) : rise * .42;
     }
     const folds = Math.sin(x * .032) * Math.cos(y * .047) + .4 * Math.sin((x + y) * .09);
     return height + folds * (1 + Math.max(height, 0) * .09);
@@ -102,6 +104,39 @@
     return depth;
   }
 
+  function ground(bounds) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const pen = canvas.getContext("2d");
+    let state = 781;
+    function random() {
+      state = Math.imul(state, 1664525) + 1013904223;
+      return (state >>> 0) / 4294967296;
+    }
+    function dab(x, y, w, h, color) {
+      pen.fillStyle = color;
+      pen.fillRect(x, y, w, h);
+    }
+    dab(0, 0, 128, 128, "#fffdf6");
+    for (let i = 0; i < 1200; i++) {
+      const x = Math.floor(random() * 128);
+      const y = Math.floor(random() * 128);
+      dab(x, y, 1 + i % 2, 1, i % 3 ? "#eee5cd" : "#dccfb5");
+      if (i % 12) continue;
+      dab(x - 2, y, 6, 2, "#d2e6bc");
+      dab(x, y - 2, 1, 3, "#a8c399");
+      dab(x + 1, y - 1, 1, 1, "#bed993");
+      dab(x - 2, y - 1, 1, 1, "#bed993");
+      if (i % 84 === 0) dab(x, y - 3, 2, 2, i % 8 ? "#ffb9dc" : "#fff38a");
+    }
+    const map = new T.CanvasTexture(canvas);
+    map.magFilter = map.minFilter = T.NearestFilter;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(bounds.w / 128, bounds.h / 128);
+    map.generateMipmaps = false;
+    return map;
+  }
+
   H.buildTerrain = (group, ctx, bounds, features) => {
     const layers = ctx.spSnap.layers || {};
     const zones = (layers.terrain || []).filter(z => z && (!z.polygon || H.path(z.polygon)));
@@ -129,8 +164,8 @@
     }
     for (const loc of ctx.locs) {
       if (!H.positioned(loc) || loc.active === false) continue;
-      const w = loc.width || 90;
-      const h = loc.height || 60;
+      const w = (loc.width || 90) + field.step * 2;
+      const h = (loc.height || 60) + field.step * 2;
       const base = sampleHeight(loc.x, loc.y);
       each(loc.x - w / 2, loc.y - h / 2, w, h, k => pos.setY(k, base));
     }
@@ -148,7 +183,8 @@
       colors.setXYZ(k, colors.getX(k) * ao, colors.getY(k) * ao, colors.getZ(k) * ao);
     });
     geometry.setAttribute("color", colors);
-    const land = H.mesh(group, geometry, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
+    const land = H.mesh(group, geometry, new T.MeshStandardMaterial({ map: ground(bounds), roughness: .92,
+      vertexColors: true, flatShading: true }));
     land.castShadow = false;
     return sampleHeight;
   };

@@ -61,7 +61,7 @@
     const triangles = T.ShapeUtils.triangulateShape(contour, []);
     const vertices = contour.flatMap(v => H.toWorld(v.x, v.y, f.level + 1, bounds).toArray());
     surface(parent, H.waterMaterial(f.source, time), vertices, Array(contour.length * 2).fill(0), triangles.flat());
-    ribbon(parent, bounds, [...f.points, f.points[0]], 3, () => f.level + 1.2, H.waterMaterial(f.source, time, true));
+    ribbon(parent, bounds, [...f.points, f.points[0]], 5, () => f.level + 1.2, H.waterMaterial(f.source, time, true));
   }
 
   function bridge(parent, bounds, sample, source) {

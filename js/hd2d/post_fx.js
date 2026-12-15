@@ -6,7 +6,7 @@
     vec3 effect(vec2 uv) {
       vec3 c = texture2D(source, uv).rgb;
       float peak = max(max(c.r,c.g),c.b);
-      return c * smoothstep(.72,1.2,peak);
+      return min(c,vec3(3.)) * smoothstep(.86,1.35,peak);
     }`;
   const BLUR = `
     vec3 effect(vec2 uv) {
@@ -22,12 +22,12 @@
     uniform sampler2D bloom;
     uniform float focus;
     vec3 effect(vec2 uv) {
-      float edge = smoothstep(.14,.46,abs(uv.y-focus));
-      vec2 d = pixel * edge * 2.;
+      float edge = smoothstep(.24,.94,abs(uv.y-focus)/max(.2,uv.y < focus ? focus : 1.-focus));
+      vec2 d = pixel * edge * 1.65;
       vec3 c = texture2D(source,uv).rgb * .4;
       c += .15 * (texture2D(source,uv+d).rgb + texture2D(source,uv-d).rgb
         + texture2D(source,uv+vec2(d.x,-d.y)).rgb + texture2D(source,uv+vec2(-d.x,d.y)).rgb);
-      c += texture2D(bloom,uv).rgb * vec3(.21,.16,.10);
+      c += texture2D(bloom,uv).rgb * vec3(.17,.125,.073);
       vec2 v = uv - .5;
       return c * (1. - dot(v,v) * vec3(.36,.49,.62));
     }`;
@@ -84,7 +84,7 @@
       const [main, bright, blur] = this.targets;
       const final = this.passes[2].uniforms;
       final.bloom.value = blur.texture;
-      final.focus.value = .5 - shift + .07;
+      final.focus.value = .5 - shift + .02;
       this.passes.forEach((material, i) => {
         const source = i === 1 ? bright : main;
         material.uniforms.source.value = source.texture;

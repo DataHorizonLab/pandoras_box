@@ -58,6 +58,14 @@
       overlay.hidden = !overlay.hidden;
       speech.setAttribute("aria-pressed", String(!overlay.hidden));
     };
+    const indoor = button(bar, "🏠 室内", "屋根を外して室内を表示");
+    indoor.dataset.cutaway = "1";
+    indoor.setAttribute("aria-pressed", String(Boolean(ui.cutaway)));
+    indoor.onclick = () => {
+      ui.cutaway = !ui.cutaway;
+      indoor.setAttribute("aria-pressed", String(ui.cutaway));
+      mode.refreshCutaway();
+    };
     function stop() {
       held = null;
     }
@@ -93,6 +101,7 @@
       stop,
       sync() {
         for (const [name, key] of keys) key.setAttribute("aria-pressed", String(name === ui.camPreset));
+        indoor.setAttribute("aria-pressed", String(Boolean(ui.cutaway)));
         follow.setAttribute("aria-pressed", String(ui.follow));
       },
       dispose() {

@@ -31,6 +31,9 @@
     const bounds = V.worldMapLayout.resolveBoundsBox(ctx.spSnap.coordinate_system.bounds);
     const features = H.paths(ctx);
     const sample = H.buildTerrain(root, ctx, bounds, features);
+    const ground = root.children[0].material;
+    check(ground.map.image.width === 128 && ground.map.wrapS === T.RepeatWrapping &&
+      ground.map.minFilter === T.NearestFilter && ground.vertexColors, "pixel terrain");
     const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
     H.grow(root, ctx.spSnap.layers || {}, place);
     H.buildPaths(root, ctx, bounds, features, sample, { value: 0 });
@@ -70,6 +73,31 @@
         check(y > house.y && y <= bounds.maxY && x >= bounds.minX && x <= bounds.maxX, "front yard");
         check(Math.abs(position.y - sample(x, y)) < .001, "ground height");
       }
+    }
+    const shelter = { ...house, id: "fixture", asset_key: "shelter", kind: "private" };
+    const fixture = H.buildProps(root, { ...ctx, locs: [shelter], humanProjects: [] }, place, () => true);
+    const room = fixture.roots.get(shelter.id);
+    {
+      const { cutaway, apron, interiorSlots } = room.userData;
+      check(cutaway.visible && cutaway.userData.isRoof, "default roof");
+      fixture.setCutaway(true);
+      const id = shelter.id;
+      const placements = new Map(Array.from({ length: 12 }, (_, i) => [i, {
+        a: { id: String(i), name: String(i) }, location: { id }, x: apron.x, y: apron.y,
+      }]));
+      residents({ ...ctx, placements }, place, fixture.roots, () => true);
+      const pins = root.children.filter(child => child.userData.pickTarget?.kind === "agent");
+      check(!cutaway.visible && interiorSlots.every(slot =>
+        pins.some(pin => pin.position.equals(slot.clone().multiply(room.scale).add(room.position)))), "floor slots");
+      check(new Set(pins.map(pin => pin.position.toArray().join())).size === 12, "distinct overflow");
+      fixture.setCutaway(false);
+      residents({ ...ctx, placements }, place, fixture.roots, () => true);
+      for (const pin of pins) {
+        const delta = pin.position.clone().sub(room.position);
+        check(Math.abs(delta.x) > apron.width || Math.abs(delta.z) > apron.depth, "clear of walls");
+      }
+      fixture.glass.dispose();
+      check(cutaway.visible, "roof restored");
     }
     const ray = new T.Raycaster();
     for (const loc of ctx.locs.filter(l => H.positioned(l) && l.active !== false)) {

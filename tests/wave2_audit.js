@@ -2,11 +2,12 @@
 
 // Run as a test module over HTTP after the viewer has loaded the HD-2D scripts.
 const limits = {
-  scene_core: 290, camera_hud: 220, pixel_sprites: 280, sprite_equipment: 260, residents: 250,
+  construction_stages: 150, sky_lighting: 170, sunbeams: 105, water_shader: 85,
+  scene_core: 175, camera_hud: 220, pixel_sprites: 280, sprite_equipment: 260, residents: 250,
   weather_fx: 240, speech_overlay: 200, post_fx: 240, hd2d_backend: 260,
 };
 const files = new Map([
-  ["index.html", 300], ["styles/hd2d.css", 220],
+  ["index.html", 295], ["styles/hd2d.css", 220],
   ["js/world_map_input.js", 200], ["js/world_render_mode.js", 160],
   ["tests/wave1.js", 295], ["tests/wave2.js", 295], ["tests/wave2_audit.js", 295],
 ]);

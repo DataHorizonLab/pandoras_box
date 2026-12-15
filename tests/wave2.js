@@ -72,9 +72,10 @@
     const colors = new Set();
     H.dress((x, y, w, h, fill) => colors.add(fill), slots, true);
     check(!colors.has("invalid") && names.every((_, i) => colors.has("#abcde" + i)), "five layers");
-    const mesh = H.sprite("test", slots, false);
+    const mesh = H.sprite(p.a, slots, false);
+    check(mesh.geometry.parameters.width === 13.5 && mesh.geometry.parameters.height === 18.5, "miniature");
     const map = mesh.material.map;
-    check(map.image.width === 128 && map.image.height === 24, "sheet resolution");
+    check(map.image.width === 192 && map.image.height === 32, "sheet resolution");
     check(map.minFilter === T.NearestFilter && !map.generateMipmaps, "nearest sampling");
     check(mesh.customDepthMaterial.map === map && mesh.customDepthMaterial.alphaTest === .5, "shadow silhouette");
     const frames = new Set();
@@ -85,7 +86,7 @@
       }
     }
     check(frames.size === 8 && mesh.material.map === map, "UV animation");
-    const ghost = H.sprite("test", {}, true);
+    const ghost = H.sprite(p.a, {}, true);
     H.animateSprite(ghost, .7, "work", false);
     check(ghost.userData.frame === 0 && !ghost.castShadow && ghost.material.transparent, "static ghost");
     H.clear(mesh);
@@ -100,10 +101,16 @@
     const ctx = { minute: 543, environment: { weather: "blizzard" } };
     const modes = ["auto", "morning", "day", "evening", "night", "cloudy", "rain", "storm", "snow", "heatwave"];
     for (const mode of modes) {
+      if (mode !== "auto") ctx.environment.weather = "clear";
       const { minute, weather } = H.atmosphere(ctx, mode);
       if (mode === "auto") check(weather === "blizzard" && minute === 543, "recorded atmosphere");
       if (mode === "night") check(minute === 1320, "night override");
       core.skyFx.update(minute, weather, new Map(), sun, 1200);
+      core.skyFx.tick(.5, core, 5);
+      const { beams, uniforms } = core.skyFx;
+      check(uniforms.time.value === .5 && beams.planes.length === 5, "cloud clock and shafts");
+      const dark = ["night", "rain", "storm", "auto"].includes(mode);
+      check(beams.planes.every(p => p.visible !== dark), "weather and night fade");
       update(core, weather, .5);
       check(scene.fog.isFogExp2 && scene.fog.density > 0, "fog");
       const particles = scene.children.find(node => node.isInstancedMesh);
@@ -148,22 +155,30 @@
     const overlay = document.createElement("div");
     overlay.id = "worldHdOverlay";
     host.append(overlay);
-    const hud = H.cameraHud(host, { updateViewport() {} });
+    let refreshes = 0;
+    const hud = H.cameraHud(host, { updateViewport() {}, refreshCutaway() { refreshes++; } });
     hud.sync();
     const [bar, pad] = host.children[1].children;
-    check(bar.children.length === 6 && pad.children.length === 9, "HUD controls");
+    check(bar.children.length === 7 && pad.children.length === 9, "HUD controls");
     bar.children[5].onclick();
     check(overlay.hidden, "hide bubbles");
     bar.children[5].onclick();
     check(!overlay.hidden, "show bubbles");
     const ui = V.worldContext.worldUI;
-    const original = { zoom: ui.zoom, yaw: ui.yaw };
+    const backend = H.createBackend();
+    const original = { zoom: ui.zoom, yaw: ui.yaw, cutaway: ui.cutaway };
     try {
+      const indoor = bar.children[6];
+      indoor.onclick();
+      check(ui.cutaway === !original.cutaway && backend.getDebugState().cutaway === ui.cutaway, "cutaway");
+      check(indoor.getAttribute("aria-pressed") === String(ui.cutaway) && refreshes === 1, "indoor refresh");
+      indoor.onclick();
       ui.zoom = 2;
       ui.yaw = 1;
       pad.children[8].onclick();
       check(ui.zoom === 1 && ui.yaw === 0, "reset view");
     } finally {
+      backend.dispose();
       Object.assign(ui, original);
     }
     bar.children[4].onclick();
@@ -224,7 +239,8 @@
       V.state.bundle = { ...original, dialogues };
       speech.refresh({ day: 2 }, anchors);
       const node = host.children[0];
-      check(node.textContent === row.text_ja && !node.children.length, "safe Japanese text");
+      check(node.children[0].textContent === "💬 speaker", "speaker pill");
+      check(node.children[1].textContent === row.text_ja && !node.children[1].children.length, "safe Japanese text");
       const ui = V.worldContext.worldUI;
       const previous = [ui.selectionKind, V.state.selectedAgentName];
       try {
@@ -240,7 +256,7 @@
         const mobile = window.innerWidth < 560;
         check(shown.length === (mobile ? 2 : 3), "bubble limit");
         check(shown.includes(host.children[3]) && shown.includes(host.children[2]), "selected and nearest");
-        check(shown.every(child => child.textContent.length === (mobile ? 21 : 27)), "speech truncation");
+        check(shown.every(child => child.children[1].textContent.length === (mobile ? 21 : 27)), "speech truncation");
       } finally {
         [ui.selectionKind, V.state.selectedAgentName] = previous;
       }
@@ -251,6 +267,19 @@
     }
   }
 
+  function constructionTest() {
+    const root = new T.Group();
+    const records = [{ status: "gathering_materials" }, { work_done: 7, work_required: 20 },
+      { progress: .7 }, { progress: .95 }, {}, { progress: 1 }, { work_done: 1, work_required: 0 }];
+    const humanProjects = records.map(p => ({ x: 1, y: 2, status: "under_construction", ...p }));
+    const props = H.buildProps(root, { locs: [], humanProjects }, () => new T.Vector3(), () => true);
+    check(root.children.map(g => g.userData.constructionStage).join() === "0,1,2,3", "recorded stages");
+    check(new Set(root.children.map(g => g.children.length)).size === 4, "distinct models");
+    H.clear(root);
+    props.glass.dispose();
+  }
+
+  constructionTest();
   gestureTest();
   speechTest();
   const core = cameraTest();

@@ -33,9 +33,10 @@
 #worldHdOverlay .speech {
   position: absolute;
   transform: translate(-50%, -100%);
-  padding: .3em .6em;
+  padding: 1em .75em .42em;
+  min-width: 7em;
   border-radius: .9em;
-  background: rgba(255, 251, 235, 0.90);
+  background: rgba(255, 250, 236, 0.93);
   color: #30291e;
   font: 600 11px/1.4 "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
   line-break: strict;
@@ -56,8 +57,8 @@
   gap: 2px;
   padding: 3px;
   border-radius: 15px;
-  border: 1px solid #ffffea54;
-  background: #13252eb0;
+  border: 1px solid rgba(235, 205, 130, 0.45);
+  background: rgba(22, 32, 34, 0.82);
   box-shadow: 0 3px 14px #12212b33;
   backdrop-filter: blur(8px);
   pointer-events: auto;
@@ -90,11 +91,11 @@
 .hd-cam-hud .hd-gamepad { color: #f8fafc; }
 .hd-pad button { font-size: 18px; }
 .hd-cam-hud button:is(:active,[aria-pressed=true]) {
-  background: #ffdf99;
+  background: linear-gradient(#ffe8ac, #e4b85e);
   color: #353126;
 }
 #worldHdOverlay .speech {
-  border: 2px solid;
+  border: 2px solid #a47738;
   box-sizing: border-box;
   width: max-content;
   max-width: min(15em, 58%);
@@ -105,14 +106,39 @@
   left: var(--tail, 50%);
   top: 100%;
   border: 6px solid transparent;
-  border-top-color: inherit;
+  border-top-color: #a47738;
 }
 #worldMapWrap { container-type: inline-size; }
-@container (max-width: 470px) {
-  .hd-presets button { font-size: 11px; padding: 0 3px; }
+.speaker-name {
+  position: absolute;
+  top: -1.15em;
+  left: .45em;
+  padding: .1em .6em;
+  max-width: 90%;
+  box-sizing: border-box;
+  background: #53371f;
+  color: #ffe6ac;
+  border: 1px solid #e1b864;
+  border-radius: 1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.speech-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@container (max-width: 550px) {
+  .hd-presets button { font-size: 11px; padding: 0 2px; min-width: 32px; }
   .hd-pad { grid-template-columns: repeat(3, 36px); }
   .world-mode-status { top: 57px; font-size: 9px; }
-  .hd-presets { max-width: 100%; flex-wrap: wrap; }
+  .hd-presets { width: 100%; box-sizing: border-box; justify-content: space-between; }
+}
+@container (max-width: 344px) {
+  .hd-presets button { font-size: 10px; min-width: 28px; padding: 0; }
+  .hd-presets { overflow-x: auto; touch-action: pan-x; }
 }
 @media (max-width: 560px) {
   #worldHdOverlay .speech { font-size: 10px; }
