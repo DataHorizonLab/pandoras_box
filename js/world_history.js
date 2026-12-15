@@ -253,7 +253,7 @@
     const environment = hasSpatial && spSnap.environment ? spSnap.environment : null;
     const humanProjects = hasSpatial && spSnap.human_projects ? Object.values(spSnap.human_projects) : [];
     return {
-      g, yw, spSnap, hasSpatial, hasMovements, dayMovements, dayWindows, minute,
+      day, g, yw, spSnap, hasSpatial, hasMovements, dayMovements, dayWindows, minute,
       environment, humanProjects, locs, agents, acts: allDayActs,
       executedActs, scheduledActs, events, placements, byLoc, ghostByLoc, resolve,
     };

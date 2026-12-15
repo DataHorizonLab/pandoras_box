@@ -1,0 +1,155 @@
+"use strict";
+
+(function (H) {
+  const T = H.THREE;
+  const P = H.palette;
+  const clamp = T.MathUtils.clamp;
+
+  function inside(polygon, x, y) {
+    let odd = false;
+    let [ax, ay] = polygon.at(-1);
+    for (const [bx, by] of polygon) {
+      if ((ay > y) !== (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) odd = !odd;
+      ax = bx;
+      ay = by;
+    }
+    return odd;
+  }
+
+  function coverage(zone, x, y) {
+    if (zone.polygon) return inside(zone.polygon, x, y) ? 1 : 0;
+    if (!H.positioned(zone)) return 0;
+    if (zone.radius > 0) {
+      return 1 - T.MathUtils.smoothstep(Math.hypot(x - zone.x, y - zone.y) / zone.radius, 0, 1);
+    }
+    if (!(zone.width > 0 && zone.height > 0)) return 0;
+    const u = (x - zone.x) / zone.width;
+    const v = (y - zone.y) / zone.height;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
+    return zone.zone_type === "mountain" ? Math.sin(u * Math.PI) * Math.sin(v * Math.PI) : 1;
+  }
+
+  function relief(zones, x, y, color) {
+    let height = 0;
+    color.setHex(P.grass);
+    for (const zone of zones) {
+      const weight = coverage(zone, x, y);
+      if (!weight) continue;
+      const kind = zone.zone_type || zone.kind;
+      const ridge = ["mountain", "highland", "rock"].includes(kind);
+      const ground = { sand: P.sand, coast: P.sand, forest: P.moss, lowland: 0x719647, soil: 0xb8915a };
+      const tint = ridge ? P.rock : ground[kind] ?? P.grass;
+      color.lerp(new T.Color(tint), weight);
+      const meters = Number(zone.elevation_hint ?? zone.elevation_m ?? (ridge ? 140 : 0));
+      if (Number.isFinite(meters)) height += clamp(meters, -60, 300) * .42 * weight;
+    }
+    const folds = Math.sin(x * .032) * Math.cos(y * .047) + .4 * Math.sin((x + y) * .09);
+    return height + folds * (1 + Math.max(height, 0) * .09);
+  }
+
+  function grid(bounds) {
+    const { w, h, minX, minY } = bounds;
+    const step = Math.max(w, h) / 256;
+    const nx = Math.max(2, Math.ceil(w / step));
+    const ny = Math.max(2, Math.ceil(h / step));
+    const dx = w / nx;
+    const dy = h / ny;
+    const geometry = new T.PlaneGeometry(w, h, nx, ny).rotateX(-Math.PI / 2);
+    const pos = geometry.attributes.position;
+    function each(x, y, width, height, visit) {
+      const i0 = Math.max(0, Math.ceil((x - minX) / dx));
+      const j0 = Math.max(0, Math.ceil((y - minY) / dy));
+      const endX = Math.min(nx, (x + width - minX) / dx + 1e-6);
+      const endY = Math.min(ny, (y + height - minY) / dy + 1e-6);
+      for (let j = j0; j <= endY; j++) {
+        for (let i = i0; i <= endX; i++) visit(j * (nx + 1) + i, minX + i * dx, minY + j * dy);
+      }
+    }
+    function sampleHeight(x, y) {
+      const u = clamp((x - minX) / dx, 0, nx);
+      const v = clamp((y - minY) / dy, 0, ny);
+      const i = Math.min(nx - 1, Math.floor(u));
+      const j = Math.min(ny - 1, Math.floor(v));
+      const k = j * (nx + 1) + i;
+      const a = u - i;
+      const b = v - j;
+      const right = pos.getY(k + 1);
+      const below = pos.getY(k + nx + 1);
+      return a + b <= 1 ? pos.getY(k) * (1 - a - b) + right * a + below * b
+        : pos.getY(k + nx + 2) * (a + b - 1) + right * (1 - b) + below * (1 - a);
+    }
+    return { geometry, pos, step, each, sampleHeight };
+  }
+
+  function channels(field, features) {
+    const depth = new Float32Array(field.pos.count);
+    for (const { points, width, polygon } of features) {
+      if (polygon) continue;
+      for (let i = 1; i < points.length; i++) {
+        const [x, y] = points[i - 1];
+        const [u, v] = points[i];
+        const dx = u - x;
+        const dy = v - y;
+        const pad = width / 2 + field.step * 2;
+        field.each(Math.min(x, u) - pad, Math.min(y, v) - pad,
+          Math.abs(dx) + pad * 2, Math.abs(dy) + pad * 2, (k, a, b) => {
+            const t = clamp(((a - x) * dx + (b - y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+            const distance = Math.hypot(a - x - t * dx, b - y - t * dy);
+            depth[k] = Math.max(depth[k], 1 - T.MathUtils.smoothstep(distance, width * .28, pad));
+          });
+      }
+    }
+    return depth;
+  }
+
+  H.buildTerrain = (group, ctx, bounds, features) => {
+    const layers = ctx.spSnap.layers || {};
+    const zones = (layers.terrain || []).filter(z => z && (!z.polygon || H.path(z.polygon)));
+    const field = grid(bounds);
+    const { geometry, pos, each, sampleHeight } = field;
+    const wet = channels(field, features.filter(f => f.water));
+    const road = channels(field, features.filter(f => !f.water));
+    const colors = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
+    const tint = new T.Color();
+    const sand = new T.Color(P.sand);
+    const all = visit => each(bounds.minX, bounds.minY, bounds.w, bounds.h, visit);
+    all((k, x, y) => {
+      const h = relief(zones, x, y, tint);
+      pos.setY(k, h - wet[k] * 3 - road[k] * .8);
+      const patch = .12 * Math.sin(x * .027 + Math.cos(y * .017)) * Math.cos(y * .033);
+      tint.lerp(sand, wet[k] * .85).multiplyScalar(.9 + patch + H.hash(k + ":grass") * .2);
+      colors.setXYZ(k, tint.r, tint.g, tint.b);
+    });
+    for (const tree of layers.forests || []) {
+      if (!H.positioned(tree) || tree.cleared) continue;
+      each(tree.x - 25, tree.y - 25, 50, 50, (k, x, y) => {
+        const shade = 1 - .5 * T.MathUtils.smoothstep(25 - Math.hypot(x - tree.x, y - tree.y), 0, 25);
+        colors.setXYZ(k, colors.getX(k) * shade, colors.getY(k) * shade, colors.getZ(k) * shade);
+      });
+    }
+    for (const loc of ctx.locs) {
+      if (!H.positioned(loc) || loc.active === false) continue;
+      const w = loc.width || 90;
+      const h = loc.height || 60;
+      const base = sampleHeight(loc.x, loc.y);
+      each(loc.x - w / 2, loc.y - h / 2, w, h, k => pos.setY(k, base));
+    }
+    for (const f of features.filter(f => f.polygon)) {
+      f.level = Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
+      all((k, x, y) => {
+        if (!inside(f.points, x, y)) return;
+        pos.setY(k, f.level - 4);
+        wet[k] = 1;
+      });
+    }
+    geometry.computeVertexNormals();
+    all(k => {
+      const ao = (.65 + .35 * geometry.attributes.normal.getY(k)) * (1 - .22 * wet[k]);
+      colors.setXYZ(k, colors.getX(k) * ao, colors.getY(k) * ao, colors.getZ(k) * ao);
+    });
+    geometry.setAttribute("color", colors);
+    const land = H.mesh(group, geometry, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
+    land.castShadow = false;
+    return sampleHeight;
+  };
+})(window.AgentpiaViewer.hd2d);

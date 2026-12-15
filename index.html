@@ -4,8 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>パンドラの箱 · agentpia</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styles/base.css" />
   <link rel="stylesheet" href="styles/world_view.css" />
+  <link rel="stylesheet" href="styles/hd2d.css" />
 </head>
 <body>
   <header>
@@ -40,7 +42,6 @@
       <button class="tab-btn" data-tab="rewardsTab">Life Reward・社会評価</button>
       <button class="tab-btn" data-tab="godTab">観測者介入（God Mode）</button>
     </div>
-    <!-- Tab 0: World View (2D Coordinate Map + Legacy Schematic Fallback) -->
     <section id="worldMapTab" class="tab-panel active">
       <div class="world-layout">
         <div>
@@ -51,6 +52,7 @@
                 <div id="worldSpatialSubtitle" class="muted">正式な2次元世界座標系（world_unit）から日別の確定位置と活動履歴を投影します。</div>
               </div>
               <div class="world-controls">
+                <label>表示 <select id="worldRenderMode"><option value="hd2d">HD-2D</option><option value="svg">SVG</option></select></label>
                 <button type="button" id="worldPrev" aria-label="前の日">◀</button>
                 <button type="button" id="worldPlay" aria-label="再生" aria-pressed="false">▶ 再生</button>
                 <button type="button" id="worldNext" aria-label="次の日">▶</button>
@@ -278,6 +280,10 @@
   <script src="js/world_speech_and_history.js"></script>
   <script src="js/world_dynamic_layer.js"></script>
   <script src="js/world_playback.js"></script>
+  <script src="js/world_svg_backend.js"></script>
+  <script src="js/world_map_input.js"></script>
+  <script src="js/hd2d/loader.js"></script>
+  <script src="js/world_render_mode.js"></script>
   <script src="js/world_renderer.js"></script>
   <script src="js/web_loader.js"></script>
   <script src="js/app.js"></script>

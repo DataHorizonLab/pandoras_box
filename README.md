@@ -24,3 +24,19 @@
 ```bash
 python3 env/run.py publish-viewer --world-id frontier_valley_demo --viewer-repo ../agentpia-viewer
 ```
+
+## World View の切替
+
+空間記録がある日は WebGL 2 対応環境で HD-2D を優先し、表示欄から SVG に切り替えられます。
+Three.js r164（ESM、MIT、`vendor/THREE_LICENSE`）を同梱し、立体表示時にだけ読み込みます。
+直接起動時のモジュール読込制限や WebGL コンテキスト消失時は SVG に戻ります。空間記録のない日は模式図です。
+HD-2D は目線・集落・全体を切り替えられます。全体表示は記録された世界の広さに合わせます。
+目線では選択住民を追従します。ドラッグで追従を一時停止し、追従ボタンで戻ります。
+右ドラッグで回転、ピンチで拡縮できます。操作パッドは長押しに対応し、🎮 で開閉します。
+装備は日別記録または空間記録、吹き出しは当日の発話から表示します。施設内の住民は屋根の上に表示します。
+演出の切替は表示専用です。描画負荷が高い場合は後処理を自動停止します。
+
+回帰確認は HD-2D 表示中に開発者コンソールで `await import("./tests/wave1.js")` と `await import("./tests/wave2.js")` を実行します。
+
+Wave 2 の例外処理テストでは、意図的なシェーダー失敗の警告が 1 件出ます。
+HTTP 配信時は `await import("./tests/wave2_audit.js")` で行数・メソッド数・宣言・比較演算子を確認できます。

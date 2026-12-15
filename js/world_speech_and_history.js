@@ -24,9 +24,11 @@
     const dlg = V.state.bundle && V.state.bundle.dialogues;
     if (!dlg) return [];
     const dkey = weekKey + "-D" + String(day).padStart(2, "0");
-    const exact = (dlg.by_day && dlg.by_day[dkey]) || [];
-    if (exact.length) return exact;
-    return (dlg.by_week && dlg.by_week[weekKey]) || [];
+    const exact = dlg.by_day?.[dkey];
+    if (Array.isArray(exact)) return exact;
+    const legacy = dlg.by_week?.[weekKey];
+    if (!Array.isArray(legacy)) return [];
+    return legacy.filter(item => /^\d+$/.test(String(item?.day)) && Number(item.day) === Number(day));
   }
 
   function truncateLine(text, maxLen) {

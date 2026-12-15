@@ -1,0 +1,124 @@
+#worldMapWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.65;
+  height: auto;
+  min-height: clamp(230px, 36vw, 420px);
+  touch-action: none;
+  user-select: none;
+}
+#worldMapSvg, #worldMapCanvas, #worldHdOverlay {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+#worldHdOverlay, .world-mode-status {
+  pointer-events: none;
+}
+.world-mode-status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  color: #fff7d8;
+  background: #203b36db;
+  border: 1px solid #fff5c455;
+  border-radius: 999px;
+  font: 600 11px system-ui;
+  letter-spacing: .06em;
+}
+#worldHdOverlay .speech {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: .3em .6em;
+  border-radius: .9em;
+  background: rgba(255, 251, 235, 0.90);
+  color: #30291e;
+  font: 600 11px/1.4 "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 7px #35211244;
+}
+
+.hd-cam-hud {
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  z-index: 3;
+}
+.hd-presets, .hd-pad {
+  position: absolute;
+  right: 0;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  border: 1px solid #ffffea54;
+  background: #13252eb0;
+  box-shadow: 0 3px 14px #12212b33;
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  touch-action: none;
+}
+.hd-pad {
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+}
+.hd-pad button:nth-child(5) { grid-area: 3 / 3; }
+.hd-pad button:nth-child(6) { grid-area: 2 / 3; }
+.hd-pad button:nth-child(7) { grid-area: 3 / 1; }
+.hd-pad button:nth-child(8) { grid-area: 3 / 2; }
+.hd-pad button:nth-child(9) { grid-area: 2 / 2; }
+#worldHdOverlay[hidden] { display: none; }
+.hd-pad[hidden] { display: none; }
+.hd-cam-hud button {
+  min-width: 36px;
+  min-height: 38px;
+  border-radius: 11px;
+  background: #eef4ff10;
+  border: 0;
+  color: #fff9df;
+  font: 600 13px system-ui;
+  padding: 0 8px;
+  touch-action: none;
+  white-space: nowrap;
+}
+.hd-cam-hud .hd-gamepad { color: #f8fafc; }
+.hd-pad button { font-size: 18px; }
+.hd-cam-hud button:is(:active,[aria-pressed=true]) {
+  background: #ffdf99;
+  color: #353126;
+}
+#worldHdOverlay .speech {
+  border: 2px solid;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(15em, 58%);
+}
+#worldHdOverlay .speech::after {
+  content: "";
+  position: absolute;
+  left: var(--tail, 50%);
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: inherit;
+}
+#worldMapWrap { container-type: inline-size; }
+@container (max-width: 470px) {
+  .hd-presets button { font-size: 11px; padding: 0 3px; }
+  .hd-pad { grid-template-columns: repeat(3, 36px); }
+  .world-mode-status { top: 57px; font-size: 9px; }
+  .hd-presets { max-width: 100%; flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  #worldHdOverlay .speech { font-size: 10px; }
+  .hd-pad { opacity: .82; grid-template-columns: repeat(3, 34px); }
+  .hd-pad button { min-width: 34px; min-height: 34px; padding: 0; }
+}
+@media (max-width: 600px) {
+  #worldMapWrap { min-height: 360px; }
+}
