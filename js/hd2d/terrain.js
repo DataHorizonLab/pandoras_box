@@ -26,7 +26,15 @@
     const u = (x - zone.x) / zone.width;
     const v = (y - zone.y) / zone.height;
     if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
-    return zone.zone_type === "mountain" ? Math.sin(u * Math.PI) * Math.sin(v * Math.PI) : 1;
+    if (zone.zone_type !== "mountain") return 1;
+    const cornerNw = zone.x <= 12 && zone.y <= 12;
+    if (cornerNw) {
+      const fallX = 1 - T.MathUtils.smoothstep(u, .18, 1);
+      const fallY = 1 - T.MathUtils.smoothstep(v, .18, 1);
+      const crest = Math.exp(-(((u - .26) ** 2 + (v - .28) ** 2) / .14));
+      return clamp(fallX * fallY * .85 + crest * .35 * (1 - u * .4) * (1 - v * .4), 0, 1);
+    }
+    return Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
   }
 
   function relief(zones, x, y, color) {
@@ -39,14 +47,14 @@
       const ridge = ["mountain", "highland", "rock", "hill"].includes(kind);
       const ground = { sand: P.sand, coast: P.sand, forest: P.moss, lowland: 0x719647, soil: 0xb8915a };
       const tint = ridge ? P.rock : ground[kind] ?? P.grass;
-      color.lerp(new T.Color(tint), weight);
-      const meters = Number(zone.elevation_hint ?? zone.elevation_m ?? (ridge ? 140 : 0));
+      color.lerp(new T.Color(tint), clamp(weight * 1.15, 0, 1));
+      const meters = Number(zone.elevation_hint ?? zone.elevation_m ?? (ridge ? 115 : 0));
       if (!Number.isFinite(meters)) continue;
-      const rise = clamp(meters, -60, 300) * weight;
-      height += ridge ? rise * .672 - 1.5 * Math.sin(rise * .4) : rise * .42;
+      const rise = clamp(meters, -60, 260) * weight;
+      height += ridge ? rise * .58 : rise * .38;
     }
-    const folds = Math.sin(x * .032) * Math.cos(y * .047) + .4 * Math.sin((x + y) * .09);
-    return height + folds * (1 + Math.max(height, 0) * .09);
+    const folds = Math.sin(x * .028) * Math.cos(y * .038) + .35 * Math.sin((x + y) * .07);
+    return height + folds * (1 + Math.max(height, 0) * .035);
   }
 
   function grid(bounds) {
@@ -150,7 +158,8 @@
     const all = visit => each(bounds.minX, bounds.minY, bounds.w, bounds.h, visit);
     all((k, x, y) => {
       const h = relief(zones, x, y, tint);
-      pos.setY(k, h - wet[k] * 3 - road[k] * .8);
+      const carve = wet[k] * (3.5 + Math.min(18, Math.max(0, h) * .16));
+      pos.setY(k, h - carve - road[k] * .8);
       const patch = .12 * Math.sin(x * .027 + Math.cos(y * .017)) * Math.cos(y * .033);
       tint.lerp(sand, wet[k] * .85).multiplyScalar(.9 + patch + H.hash(k + ":grass") * .2);
       colors.setXYZ(k, tint.r, tint.g, tint.b);
@@ -164,10 +173,26 @@
     }
     for (const loc of [...ctx.locs, ...(ctx.humanProjects || []).filter(H.activeSite)]) {
       if (!H.positioned(loc) || loc.active === false) continue;
-      const w = (loc.width || 90) + field.step * 2;
-      const h = (loc.height || 60) + field.step * 2;
-      const base = sampleHeight(loc.x, loc.y);
-      each(loc.x - w / 2, loc.y - h / 2, w, h, k => pos.setY(k, base));
+      const hw = (loc.width || 90) * .52 + field.step;
+      const hh = (loc.height || 60) * .52 + field.step;
+      const skirt = 34;
+      const cH = sampleHeight(loc.x, loc.y);
+      const minH = Math.min(
+        sampleHeight(loc.x - hw * .7, loc.y - hh * .7),
+        sampleHeight(loc.x + hw * .7, loc.y - hh * .7),
+        sampleHeight(loc.x - hw * .7, loc.y + hh * .7),
+        sampleHeight(loc.x + hw * .7, loc.y + hh * .7)
+      );
+      const base = cH * .55 + minH * .45;
+      each(loc.x - hw - skirt, loc.y - hh - skirt, (hw + skirt) * 2, (hh + skirt) * 2, (k, x, y) => {
+        if (wet[k] > .25) return;
+        const ox = Math.max(0, Math.abs(x - loc.x) - hw);
+        const oy = Math.max(0, Math.abs(y - loc.y) - hh);
+        const d = Math.hypot(ox, oy);
+        if (d >= skirt) return;
+        const blend = 1 - T.MathUtils.smoothstep(d, 0, skirt);
+        pos.setY(k, T.MathUtils.lerp(pos.getY(k), base, blend));
+      });
     }
     for (const f of features.filter(f => f.polygon)) {
       f.level = Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
