@@ -179,7 +179,7 @@
         years
           .map(
             y =>
-              '<tr><td class="mono"><strong>Y' + attr(y.year) + "</strong> (W" + attr(y.week) + ")</td>" +
+              '<tr><td class="mono"><strong>' + attr(V.formatYearLabel ? V.formatYearLabel(y.year) : ("Y" + y.year)) + "</strong> (W" + attr(y.week) + ")</td>" +
               '<td class="mono">' + attr(y.agent_count) + "</td>" +
               '<td class="mono">' + attr(y.location_count) + "</td>" +
               '<td class="mono">' + attr(y.completed_projects) + "</td>" +
@@ -202,7 +202,7 @@
             const ch = CHANNEL_JP[r.channel] || { label: r.channel, cls: "" };
             const catJp = V.jp ? V.jp.category(r.category) : r.category;
             return (
-              '<tr><td class="mono">Y' + attr(r.year) + "</td>" +
+              '<tr><td class="mono">' + attr(V.formatYearLabel ? V.formatYearLabel(r.year) : ("Y" + r.year)) + "</td>" +
               '<td><span class="badge ' + ch.cls + '">' + attr(ch.label) + "</span></td>" +
               '<td><span class="badge">' + attr(catJp) + "</span></td>" +
               "<td><strong>" + attr(r.title_ja || r.title) + '</strong><div class="muted">' + attr(r.summary_ja || r.summary) + "</div></td>" +

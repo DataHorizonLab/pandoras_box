@@ -212,8 +212,9 @@
       if (chunks && f === sea) f.level = 0;
       else if (f.spring) f.level = sampleHeight(...f.mouths[0].points[0]) + .4;
       else f.level = Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
-      const depth = Number(f.source?.basin_depth_m ?? (f.source?.kind === "sea" ? 26 : 18));
-      f.depth = f.spring ? 3.6 : clamp(Number.isFinite(depth) ? depth : 18, 10, 32);
+      const wetland = f.source?.kind === "wetland";
+      const depth = Number(f.source?.basin_depth_m ?? (f.source?.kind === "sea" ? 26 : wetland ? 3 : 18));
+      f.depth = f.spring ? 3.6 : wetland ? clamp(Number.isFinite(depth) ? depth : 3, 2, 5.5) : clamp(Number.isFinite(depth) ? depth : 18, 10, 32);
       const skirt = Math.max(18, field.step * (f.source?.biome_id === "alpine_snow" && !f.spring ? 5 : 2.5));
       const box = new T.Box2().setFromPoints(f.points.map(p => new T.Vector2(...p))).expandByScalar(skirt);
       const size = box.getSize(new T.Vector2());

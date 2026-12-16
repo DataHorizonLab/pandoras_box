@@ -26,6 +26,30 @@
     return [Number(m[1]), Number(m[2])];
   }
 
+  function worldStartYear(meta) {
+    const src = meta || state.bundle || {};
+    if (Number.isFinite(Number(src.start_year)) && src.start_year !== null && src.start_year !== undefined) {
+      return Number(src.start_year);
+    }
+    const cfgSy = src.config && src.config.time ? src.config.time.start_year : undefined;
+    return Number.isFinite(Number(cfgSy)) && cfgSy !== null && cfgSy !== undefined ? Number(cfgSy) : 2020;
+  }
+
+  function formatYearLabel(year, meta) {
+    const y = Number(year);
+    if (!Number.isFinite(y)) return "-";
+    if (worldStartYear(meta) === 0 || y < 1000) return y + "年";
+    return "Y" + y;
+  }
+
+  function formatTimeKey(key, meta) {
+    const yw = parseYearWeekFromTime(key);
+    if (!yw) return String(key || "-");
+    const wStr = "W" + String(yw[1]).padStart(2, "0");
+    if (worldStartYear(meta) === 0 || yw[0] < 1000) return yw[0] + "年 " + wStr;
+    return "Y" + yw[0] + "-" + wStr;
+  }
+
   function cmpYW(a, b) {
     if (!a || !b) return 0;
     if (a[0] !== b[0]) return a[0] - b[0];
@@ -121,7 +145,8 @@
       opts.push('<option value="' + esc(wid) + '">' + esc(wid) + "</option>");
     } else {
       for (const w of worlds) {
-        const label = w.world_id + " (Y" + w.latest_year + "-W" + String(w.latest_week).padStart(2, "0") + " / " + w.agent_count + "人)";
+        const ywText = formatTimeKey("Y" + w.latest_year + "-W" + String(w.latest_week).padStart(2, "0"), w);
+        const label = w.world_id + " (" + ywText + " / " + w.agent_count + "人)";
         opts.push(
           '<option value="' + esc(w.world_id) + '"' + (w.world_id === wid ? " selected" : "") + ">" +
           esc(label) + "</option>"
@@ -162,7 +187,7 @@
       : "-";
     const limits = (b.config && b.config.profile_update_delta_limits) || { personality: 5, talents: 3 };
     const kpis = [
-      { label: "ワールドID / 時点", val: esc(b.world_id) + " / " + esc(currentTimeKey() || "-") },
+      { label: "ワールドID / 時点", val: esc(b.world_id) + " / " + esc(formatTimeKey(currentTimeKey() || "")) },
       { label: "住民数", val: String(agentNodes.length) + " 人" },
       { label: "グラフ規模（現時点）", val: String((g.nodes || []).length) + " nodes / " + String((g.edges || []).length) + " edges" },
       { label: "平均預金 / 平均Vitality", val: String(avgDep) + " / " + String(avgVit) },
@@ -203,7 +228,7 @@
   function renderAll() {
     if (!state.bundle) return;
     const key = currentTimeKey() || ("Y" + state.bundle.latest_year + "-W" + String(state.bundle.latest_week).padStart(2, "0"));
-    document.getElementById("timeLabel").textContent = key;
+    document.getElementById("timeLabel").textContent = formatTimeKey(key);
     renderKpis();
     // Mark all tabs dirty, render ONLY the currently visible tab immediately (lazy-render hidden tabs on click!)
     for (const tid of ["worldMapTab", "graphTab", "agentsTab", "worldTab", "rewardsTab", "godTab"]) {
@@ -246,6 +271,8 @@
     esc,
     skillTierLabel,
     parseYearWeekFromTime,
+    formatYearLabel,
+    formatTimeKey,
     cmpYW,
     fmtCoord,
     renderBarRows,

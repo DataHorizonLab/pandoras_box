@@ -63,8 +63,9 @@
     const [, cloth, shade, , , roleBadge] = roles[job >= 0 ? job : roles.length - 1];
     const [hair, light] = hairPalettes[Math.floor(H.hash([worldId, uid, "hair"]) * hairPalettes.length)];
     const female = a.gender === "Female";
-    const curYear = V.currentYW()[0] || 2020;
-    const age = a.age || (a.birth_year > 0 ? Math.max(16, curYear - a.birth_year) : 28);
+    const rawYear = V.currentYW()[0];
+    const curYear = Number.isFinite(rawYear) ? rawYear : 0;
+    const age = a.age || (Number.isFinite(a.birth_year) ? Math.max(16, curYear - a.birth_year) : 28);
     // Mind (心): eyes, iris, brows, resting mouth + live emotion bucket
     const cur = Number(pq.curiosity ?? 55);
     const emp = Number(pq.empathy ?? 55);

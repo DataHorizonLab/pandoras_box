@@ -4,7 +4,8 @@
   const T = H.THREE;
   H.waterMaterial = (source, time, basin = false) => {
     const dirty = ["stagnant", "foul"].includes(source.water_quality);
-    const key = dirty ? source.water_quality : ["sea", "canal"].includes(source.kind) ? source.kind : "clear";
+    const key = dirty ? source.water_quality : ["sea", "canal", "wetland"].includes(source.kind) ? source.kind : "clear";
+    const calm = dirty ? .18 : source.kind === "wetland" ? .45 : 1;
     return new T.ShaderMaterial({
       side: T.DoubleSide,
       forceSinglePass: true,
@@ -15,7 +16,7 @@
       polygonOffsetUnits: -2,
       uniforms: {
         time, daylight: time.daylight || { value: 1 }, base: { value: new T.Color(H.palette[key]) },
-        speed: { value: dirty ? .18 : 1 }, shore: { value: basin ? 1 : 0 },
+        speed: { value: calm }, shore: { value: basin ? 1 : 0 },
       },
       vertexShader: `
         attribute float outside;
