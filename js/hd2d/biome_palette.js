@@ -63,7 +63,11 @@
         : hills * 34 + 128 * ridge ** 2;
       return height + relief * fade;
     }
-    if (id === "rainforest_basin") return height + hills * 14 + ridge * 12;
+    if (id === "rainforest_basin") {
+      const marsh = H.THREE.MathUtils.smoothstep(hills, -.45, .45);
+      color.lerp(new H.THREE.Color(0x204d3c), (1 - marsh) * .55);
+      return height + hills * 11 + ridge * 9;
+    }
     return height + hills * 4 + ridge * 3;
   };
 })(window.AgentpiaViewer.hd2d);

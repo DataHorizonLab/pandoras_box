@@ -3,36 +3,6 @@
 (function (H) {
   const T = H.THREE;
   const bark = 0x70412c;
-  const cream = 0xffefcd;
-  const dark = 0x392933;
-
-  function animal(add, species, threat) {
-    const hare = /hare|rabbit/.test(species);
-    const deer = /deer/.test(species);
-    const boar = /boar/.test(species);
-    const fur = hare ? 0xf0f7ff : deer ? 0xc58448 : boar ? 0x693e33 : /fox/.test(species) ? 0xe76427 : 0x718295;
-    const y = hare ? 4 : deer ? 10 : 7;
-    add("box", fur, 0, y, 0, hare ? 8 : 15, boar ? 9 : 6, boar ? 9 : 6);
-    const x = hare ? 4 : 7;
-    const top = y + (deer ? 6 : boar ? 0 : 3);
-    add("box", fur, x, top, 0, 6, 6, 6);
-    add("box", boar ? 0xc58173 : cream, x + 3, top - 1, 0, 3, 2, 4);
-    add("box", dark, x + 4.5, top, 0, 1, 1, 2);
-    for (const side of [-1, 1]) {
-      add("box", dark, x + 1, top + .6, side * 3, 1.4, 1.5, .5);
-      add("box", hare ? 0xffc4bf : fur, x - 1, top + 3, side * 2, 2, hare ? 11 : 4, 1.6, .24);
-      for (const leg of [-1, 1]) {
-        add("box", fur, leg * (x - 2), y / 2, side * 2, 2, y, 2);
-      }
-      if (deer) {
-        add("box", bark, x, top + 5, side * 3, 1, 8, 1, .3);
-        add("box", bark, x + 1, top + 6, side * 3, 1, 4, 1, -.65);
-      }
-      if (boar) add("cone", cream, x + 3, top, side * 2, 1, 4, 1);
-    }
-    if (!boar) add("box", hare || deer ? cream : fur, -x, y + 1, 0, hare || deer ? 4 : 10, 3, 3, -.4);
-    if (threat > .5) add("gem", 0xff5533, 0, top + 12, 0, 2, 3, 2);
-  }
 
   function tree(add, id, species, theme, seed) {
     const { leaf, tip } = theme;
@@ -49,7 +19,6 @@
   function decorate(add, layer, p, id, seed) {
     const theme = H.theme(id);
     const species = p.species || "";
-    if (layer === "wildlife" && p.kind === "fauna") return animal(add, species, p.threat);
     if (layer === "forests" && p.cleared) {
       for (const z of [-4, 0, 4]) {
         const y = z ? 3 : 8;
@@ -84,6 +53,7 @@
     const buckets = new Map();
     function collect(layer, p) {
       if (!H.positioned(p) || (p.cleared && layer !== "forests") || p.count === 0) return;
+      if (layer === "wildlife" && p.kind === "fauna") return;
       const owner = manager.owner(p);
       const scale = T.MathUtils.clamp(p.scale ?? 1, .65, 1.18);
       const mature = layer === "forests" && !p.cleared;

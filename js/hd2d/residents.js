@@ -114,9 +114,10 @@
           H.hash([ctx.day, a.p.a.id]) - H.hash([ctx.day, b.p.a.id]));
         members.forEach(({ p, pos, ghost, root }, i) => {
           const { slots, action } = H.appearance(p, ctx);
-          const key = JSON.stringify([p.a.id, ghost, slots]);
+          const spAgent = ctx.spSnap?.agents?.[p.a.id] || ctx.spSnap?.agents?.["agent:" + p.a.name];
+          const key = H.spriteKey ? H.spriteKey(p.a, spAgent, slots, ghost) : JSON.stringify([p.a.id, ghost, slots]);
           if (!pins.has(key)) {
-            const mesh = H.sprite(p.a, slots, ghost);
+            const mesh = H.sprite(p.a, slots, ghost, spAgent);
             parent.add(mesh);
             pins.set(key, { mesh, head: new T.Vector3() });
           }

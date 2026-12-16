@@ -20,6 +20,7 @@
     if (chunks) H.chunkFlora(chunks, ctx, features, place);
     else H.grow(root, ctx, bounds, features, place);
     const props = H.buildProps(root, ctx, place, enabled);
+    const wildlife = H.wildlifeFx ? H.wildlifeFx(root, ctx, bounds, features, sample) : { count: 0, tick() {} };
     const updatePeople = H.residents(root, core.camera, features);
     const village = ctx.locs.filter(l => H.positioned(l) && l.active !== false);
     core.center.set(0, 0, 0);
@@ -37,7 +38,7 @@
     highlight.rotation.x = -Math.PI / 2;
     highlight.castShadow = false;
     return {
-      bounds, regions, features, sample, chunks,
+      bounds, regions, features, sample, chunks, wildlife,
       vision: H.visionFx(root, bounds, sample),
       people: updatePeople,
       glass: props.glass,
@@ -161,6 +162,7 @@
         world.climate();
         H.windFx.update(dt, world.focusClimate, world.globalEnv);
         world.people.tick(time.value);
+        world.wildlife?.tick(time.value, core.camera);
         const high = post.enabled;
         core.skyFx.tick(time.value, core, dt);
         weather(core, world.weather, time.value, dt);
@@ -245,7 +247,8 @@
           visionOverlay: Boolean(worldUI.visionOverlay),
           windStrength: H.windFx.uniforms.uWindStrength.value, windMps: H.windFx.mps,
           mode: "hd2d", cutaway: Boolean(worldUI.cutaway), camPreset: worldUI.camPreset, follow: worldUI.follow,
-          activeResidentCount: world?.people.anchors.size || 0, postFxEnabled: post?.enabled ?? false,
+          activeResidentCount: world?.people.anchors.size || 0, activeWildlifeCount: world?.wildlife?.count || 0,
+          postFxEnabled: post?.enabled ?? false,
           running: frame !== undefined || yieldTimer !== undefined,
         };
       },
