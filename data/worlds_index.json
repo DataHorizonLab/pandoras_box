@@ -1,16 +1,52 @@
 {
-  "schema_version": 2,
-  "format": "web_split_v1",
-  "worlds": [
-    {
-      "world_id": "genesis_continent",
-      "world_name": "genesis_continent",
-      "latest_year": 2020,
-      "latest_week": 1,
-      "agent_count": 25,
-      "generated_at_utc": "2026-12-16T04:46:38.026780+00:00",
-      "meta_rel": "data/genesis_continent/meta.json",
-      "weeks_dir_rel": "data/genesis_continent/weeks"
-    }
-  ]
+    "schema_version":  2,
+    "format":  "web_split_v1",
+    "worlds":  [
+                   {
+                       "world_id":  "cosmogenesis_alpha",
+                       "world_name":  "創世アルファ（脈動・進化・化石）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  "twin_seed42",
+                       "latest_tick":  42,
+                       "latest_years":  42000000.0,
+                       "region_count":  58,
+                       "lineage_count":  24,
+                       "meta_rel":  "data/cosmogenesis_alpha/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_alpha/epochs"
+                   },
+                   {
+                       "world_id":  "cosmogenesis_barren",
+                       "world_name":  "無生命の星（冷却・収縮・未成立診断）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  20,
+                       "latest_years":  20000000.0,
+                       "region_count":  1,
+                       "lineage_count":  0,
+                       "meta_rel":  "data/cosmogenesis_barren/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_barren/epochs"
+                   },
+                   {
+                       "world_id":  "cosmogenesis_twin_wet",
+                       "world_name":  "双子惑星B（多雨・高地殻活動）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  "twin_seed42",
+                       "latest_tick":  42,
+                       "latest_years":  42000000.0,
+                       "region_count":  56,
+                       "lineage_count":  24,
+                       "meta_rel":  "data/cosmogenesis_twin_wet/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_twin_wet/epochs"
+                   },
+                   {
+                       "world_id":  "genesis_continent",
+                       "world_name":  "genesis_continent",
+                       "latest_year":  2020,
+                       "latest_week":  1,
+                       "agent_count":  25,
+                       "generated_at_utc":  "2026-12-16T04:46:38.026780+00:00",
+                       "meta_rel":  "data/genesis_continent/meta.json",
+                       "weeks_dir_rel":  "data/genesis_continent/weeks"
+                   }
+               ]
 }

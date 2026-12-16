@@ -1,0 +1,67 @@
+#cosmoStage {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  min-height: 460px;
+  background: #090e18;
+  overflow: hidden;
+  color: #e6eef8;
+  touch-action: none;
+}
+#cosmoCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.cosmo-hud {
+  position: absolute; top: 60px; left: 12px; right: 12px;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  pointer-events: none; z-index: 6;
+}
+.cosmo-bar {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  background: rgba(12, 18, 30, 0.82); backdrop-filter: blur(8px);
+  padding: 5px 8px; border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28); pointer-events: auto;
+}
+.cosmo-btn {
+  background: transparent; color: #cbd5e1; border: none;
+  padding: 4px 9px; border-radius: 999px; font-size: 12px; cursor: pointer;
+}
+.cosmo-btn.active { background: #f59e0b; color: #0f172a; font-weight: 700; }
+.cosmo-bottom {
+  position: absolute; left: 10px; right: 10px; bottom: 10px;
+  display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 4;
+}
+.cosmo-chronicle {
+  align-self: flex-start; max-width: 560px;
+  background: rgba(12, 18, 30, 0.84); padding: 7px 12px; border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25); font-size: 12px; line-height: 1.45; pointer-events: auto;
+}
+.cosmo-timeline {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(12, 18, 30, 0.86); padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28); pointer-events: auto;
+}
+.cosmo-timeline input[type="range"] { flex: 1; min-width: 120px; }
+.cosmo-scrub-pill {
+  position: absolute; top: 108px; left: 50%; transform: translateX(-50%);
+  background: rgba(255, 209, 102, 0.95); color: #0f172a;
+  padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  z-index: 6; pointer-events: none;
+}
+.cosmo-card {
+  position: absolute; right: 12px; top: 108px;
+  width: min(330px, calc(100% - 24px)); max-height: 60%; overflow: auto;
+  background: rgba(12, 18, 30, 0.92); backdrop-filter: blur(10px);
+  border: 1px solid rgba(125, 211, 252, 0.4); border-radius: 12px;
+  padding: 10px 12px; font-size: 12px; z-index: 5;
+}
+.cosmo-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.cosmo-close { background: none; border: none; color: #94a3b8; font-size: 16px; cursor: pointer; }
+.cosmo-stats { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #93c5fd; margin-bottom: 8px; }
+.cosmo-sec { margin-top: 8px; border-top: 1px solid rgba(148, 163, 184, 0.2); padding-top: 6px; }
+.cosmo-row { margin-top: 4px; font-size: 11.5px; }
+.cosmo-sub { color: #94a3b8; font-size: 11px; }
+.cosmo-pill {
+  display: inline-block; background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 999px;
+  padding: 2px 7px; margin: 2px 4px 0 0; font-size: 11px;
+}
+.cosmo-hint { margin-top: 8px; color: #fcd34d; font-size: 11px; }
