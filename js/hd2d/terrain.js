@@ -17,7 +17,11 @@
   };
 
   function coverage(zone, x, y) {
-    if (zone.polygon) return H.insidePolygon(zone.polygon, x, y) ? 1 : 0;
+    if (zone.polygon) {
+      if (!H.insidePolygon(zone.polygon, x, y)) return 0;
+      if (!["mountain", "highland"].includes(zone.zone_type)) return 1;
+      return T.MathUtils.smoothstep(H.shoreDistance({ points: zone.polygon }, x, y), 0, 230);
+    }
     if (!H.positioned(zone)) return 0;
     if (zone.radius > 0) {
       return 1 - T.MathUtils.smoothstep(Math.hypot(x - zone.x, y - zone.y) / zone.radius, 0, 1);
@@ -44,14 +48,19 @@
       const weight = coverage(zone, x, y);
       if (!weight) continue;
       const kind = zone.zone_type || zone.kind;
-      const ridge = ["mountain", "highland", "rock", "hill"].includes(kind);
-      const ground = { sand: P.sand, coast: P.sand, forest: P.moss, lowland: 0x719647, soil: 0xb8915a };
-      const tint = ridge ? P.rock : ground[kind] ?? P.grass;
+      const ridge = ["mountain", "highland", "rock", "hill", "iceberg"].includes(kind);
+      const ground = { sand: P.sand, coast: P.sand, forest: P.moss, lowland: 0x719647, soil: 0xb8915a, canyon: 0x7a4834, iceberg: 0xeaf6ff };
+      const tint = kind === "iceberg" ? 0xeaf6ff : ridge ? P.rock : ground[kind] ?? P.grass;
       color.lerp(new T.Color(tint), clamp(weight * 1.15, 0, 1));
-      const meters = Number(zone.elevation_hint ?? zone.elevation_m ?? (ridge ? 115 : 0));
+      const meters = Number(zone.elevation_m ?? zone.elevation_hint ?? (ridge ? 115 : 0));
       if (!Number.isFinite(meters)) continue;
-      const rise = clamp(meters, -60, 260) * weight;
-      height += ridge ? rise * .58 : rise * .38;
+      if (ridge && !zone.polygon && zone.radius > 0) {
+        const cone = 1 - Math.hypot(x - zone.x, y - zone.y) / zone.radius;
+        const spurs = (H.ridges(x, y) - .45) * cone * (1 - cone);
+        height += clamp(meters, -70, 360) * (cone + spurs * 1.35);
+      } else {
+        height += clamp(meters, -70, 360) * weight * (kind === "canyon" ? .85 : ridge ? .58 : .38);
+      }
     }
     const folds = Math.sin(x * .028) * Math.cos(y * .038) + .35 * Math.sin((x + y) * .07);
     return height + folds * (1 + Math.max(height, 0) * .035);
@@ -59,7 +68,7 @@
 
   function grid(bounds, chunks) {
     const { w, h, minX, minY } = bounds;
-    const step = chunks ? 10 : Math.max(w, h) / 384;
+    const step = chunks ? 20 : Math.max(w, h) / 384;
     const [nx, ny] = [w, h].map(size => Math.max(chunks ? 1 : 2, Math.ceil(size / step)));
     const [dx, dy] = chunks ? [step, step] : [w / nx, h / ny];
     const geometry = new T.PlaneGeometry(w, h, nx, ny).rotateX(-Math.PI / 2);
@@ -123,6 +132,8 @@
     const colors = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
     const tint = new T.Color();
     const sand = new T.Color(P.sand);
+    const sea = features.find(f => f.source?.kind === "sea" && f.polygon);
+    const coast = sea && Math.min(...sea.points.map(p => p[1])) - 280;
     const all = visit => each(bounds.minX, bounds.minY, bounds.w, bounds.h, visit);
     all((k, x, y) => {
       if (chunks) {
@@ -131,6 +142,10 @@
       }
       let h = relief(zones, x, y, tint);
       if (chunks) h = H.biomeGround(chunks.regions, x, y, h, tint);
+      if (chunks && sea && y > coast) {
+        const inland = H.insidePolygon(sea.points, x, y) ? 0 : H.shoreDistance(sea, x, y);
+        h *= T.MathUtils.smoothstep(inland, 0, 280);
+      }
       const carve = wet[k] * (4.5 + Math.min(14, Math.max(0, h) * .14));
       pos.setY(k, h - carve - road[k] * .8);
       const patch = .12 * Math.sin(x * .027 + Math.cos(y * .017)) * Math.cos(y * .033);
@@ -169,15 +184,21 @@
       });
     }
     for (const f of features.filter(f => f.polygon)) {
-      f.level = f.spring ? sampleHeight(...f.mouths[0].points[0]) + .4 : Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
-      const box = new T.Box2().setFromPoints(f.points.map(p => new T.Vector2(...p))).expandByScalar(18);
+      if (chunks && f === sea) f.level = 0;
+      else if (f.spring) f.level = sampleHeight(...f.mouths[0].points[0]) + .4;
+      else f.level = Math.min(...f.points.map(([x, y]) => sampleHeight(x, y)));
+      const depth = Number(f.source?.basin_depth_m ?? (f.source?.kind === "sea" ? 26 : 18));
+      f.depth = f.spring ? 3.6 : clamp(Number.isFinite(depth) ? depth : 18, 10, 32);
+      const skirt = Math.max(18, field.step * (f.source?.biome_id === "alpine_snow" && !f.spring ? 5 : 2.5));
+      const box = new T.Box2().setFromPoints(f.points.map(p => new T.Vector2(...p))).expandByScalar(skirt);
       const size = box.getSize(new T.Vector2());
       each(box.min.x, box.min.y, size.x, size.y, (k, x, y) => {
+        if (f.source?.kind === "sea" && pos.getY(k) > f.level + 12) return;
         const inside = H.insidePolygon(f.points, x, y);
         const d = H.shoreDistance(f, x, y);
-        const bed = f.level - .4 - (inside ? 3.6 * T.MathUtils.smoothstep(d, 0, 12) : 0);
-        const skirt = T.MathUtils.lerp(9, 18, wet[k]);
-        const blend = inside ? 1 : 1 - T.MathUtils.smoothstep(d, field.step * .75, skirt);
+        const slope = T.MathUtils.smoothstep(d, 0, f.spring ? f.width : f.depth * 2.6);
+        const bed = f.level - (inside ? T.MathUtils.lerp(.4, f.depth, slope) : .4);
+        const blend = inside ? 1 : 1 - T.MathUtils.smoothstep(d, 0, skirt);
         pos.setY(k, T.MathUtils.lerp(pos.getY(k), bed, blend));
         wet[k] = Math.max(wet[k], blend);
         tint.fromBufferAttribute(colors, k).lerp(sand, blend * .65);
@@ -185,9 +206,19 @@
       });
     }
     geometry.computeVertexNormals();
-    all(k => {
-      const ao = (.65 + .35 * geometry.attributes.normal.getY(k)) * (1 - .22 * wet[k]);
-      colors.setXYZ(k, colors.getX(k) * ao, colors.getY(k) * ao, colors.getZ(k) * ao);
+    const snow = new T.Color(0xf5fbff);
+    all((k, x, y) => {
+      const normal = geometry.attributes.normal.getY(k);
+      const ao = (.65 + .35 * normal) * (1 - .22 * wet[k]);
+      tint.fromBufferAttribute(colors, k);
+      if (wet[k] < .2 && (normal < .9 || pos.getY(k) > 135)) {
+        const id = H.regionAt(chunks?.regions || [], x, y)?.id;
+        const rock = new T.Color(id ? H.theme(id).rock : P.rock);
+        tint.lerp(rock, 1 - T.MathUtils.smoothstep(normal, .56, .9));
+        const snowy = !id || id === "alpine_snow" || (id !== "scorched_oasis" && id !== "arid_crags" && pos.getY(k) > 195);
+        if (snowy && pos.getY(k) > 135) tint.lerp(snow, T.MathUtils.smoothstep(normal, .48, .78));
+      }
+      colors.setXYZ(k, tint.r * ao, tint.g * ao, tint.b * ao);
     });
     geometry.setAttribute("color", colors);
     if (chunks) {

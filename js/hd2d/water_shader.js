@@ -68,9 +68,15 @@
           float sun = max(dot(reflect(-eye, n), normalize(vec3(.25, .82, -.62))), 0.);
           float clean = step(.9, speed);
           float edge = abs(mask.x);
-          float joinFade = mask.y;
+          float joinFade = mix(mask.y, 1., shore);
           float shallow = smoothstep(.05, .95, edge) * joinFade;
           vec3 water = mix(vec3(.011, .105, .21), vec3(.044, .54, .39), shallow);
+          if (shore > .5) {
+            float depth = smoothstep(.04, 1.12, mask.y);
+            vec3 sand = mix(vec3(.85, .55, .19), vec3(.04, .72, .62), smoothstep(.0, .35, mask.y));
+            vec3 deep = mix(vec3(.005, .074, .21), vec3(.002, .031, .087), smoothstep(1., 2.6, mask.y));
+            water = mix(sand, deep, depth);
+          }
           vec3 c = mix(base, water, .84 * clean) * (1. + .16 * (wave - .5));
           c = mix(c, vec3(.58, .86, .97), sky * (.08 + .38 * clean));
           c += vec3(1., .94, .76) * pow(sun, 88.) * smoothstep(.46, .78, wave) * detail * clean * daylight;
@@ -78,6 +84,7 @@
           foam *= joinFade;
           c = mix(c, vec3(.86, .97, .95), foam * .28 * clean);
           float alpha = .9 * (1. - smoothstep(.78, 1., edge));
+          if (shore > .5) alpha *= mix(.49, 1.08, smoothstep(.03, 1., mask.y));
           // Resolve the basin continuation and fading current in one pass.
           float inlet = .9 * (1. - smoothstep(.59, 1., edge));
           alpha *= smoothstep(0., .7, joinFade);

@@ -24,7 +24,7 @@
     return node;
   }
 
-  V.hd2d.cameraHud = (host, mode, updateVision = () => {}) => {
+  V.hd2d.cameraHud = (host, mode, updateVision = () => {}, toggleQuality) => {
     const hud = element(host, "div", "hd-cam-hud");
     const bar = element(hud, "div", "hd-presets");
     const pad = element(hud, "div", "hd-pad");
@@ -66,6 +66,8 @@
       indoor.setAttribute("aria-pressed", String(ui.cutaway));
       mode.refreshCutaway();
     };
+    const light = toggleQuality && button(bar, "⚡ 軽量", "後処理を省き、影の解像度を抑える");
+    if (light) light.onclick = toggleQuality;
     const vision = button(bar, "👁 視界", "住民の視界を表示（水色は視界内、金色は視界外の知人）");
     vision.className = "hd-vision";
     vision.onclick = () => {
@@ -105,6 +107,7 @@
     window.addEventListener("blur", stop);
     return {
       map: V.hd2d.minimap(hud, button, ui, mode),
+      quality: on => light?.setAttribute("aria-pressed", String(on)),
       step: dt => held?.(dt),
       stop,
       sync(view) {

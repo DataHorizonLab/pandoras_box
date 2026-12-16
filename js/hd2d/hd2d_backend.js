@@ -20,7 +20,7 @@
     if (chunks) H.chunkFlora(chunks, ctx, features, place);
     else H.grow(root, ctx, bounds, features, place);
     const props = H.buildProps(root, ctx, place, enabled);
-    const updatePeople = H.residents(root, core.camera);
+    const updatePeople = H.residents(root, core.camera, features);
     const village = ctx.locs.filter(l => H.positioned(l) && l.active !== false);
     core.center.set(0, 0, 0);
     for (const loc of village) core.center.add(place(loc));
@@ -47,7 +47,6 @@
         if (weather === this.weather) return;
         this.weather = weather;
         time.daylight.value = core.lighting(this.minute, props.glass, weather, props.roots);
-        core.renderer.shadowMap.needsUpdate = true;
       },
       refresh(current) {
         this.context = current;
@@ -88,6 +87,7 @@
     let frame;
     let yieldTimer;
     let last = 0;
+    let drawMs = 16;
     let snapshot;
     let filters;
     let previousSelection = V.state.selectedAgentName;
@@ -98,6 +98,14 @@
     let hud;
     let post;
     let weather;
+
+    let manual = false;
+    function quality(light) {
+      if (light) post.dispose();
+      else if (!post.enabled) post = new H.PostFx(core.renderer);
+      core.quality(light);
+      hud.quality(light);
+    }
 
     function updateVision() {
       if (!world) return;
@@ -138,6 +146,7 @@
       frame = undefined;
       if (!core || !visible()) return;
       try {
+        const t0 = performance.now();
         const ms = last ? now - last : 16;
         const dt = Math.min(.1, ms / 1000);
         last = now;
@@ -152,14 +161,14 @@
         world.climate();
         H.windFx.update(dt, world.focusClimate, world.globalEnv);
         world.people.tick(time.value);
-        core.renderer.shadowMap.needsUpdate = true;
-        const t0 = performance.now();
+        const high = post.enabled;
         core.skyFx.tick(time.value, core, dt);
         weather(core, world.weather, time.value, dt);
-        post.draw(core, ms);
+        post.draw(core, drawMs);
+        if (high && !post.enabled) quality(true);
         hud.map.draw();
         speech.draw(core.camera, world.people.anchors);
-        const drawMs = performance.now() - t0;
+        drawMs = performance.now() - t0;
         schedule(drawMs > 80 ? 50 : 0);
       } catch (error) {
         onFailure(error);
@@ -177,7 +186,10 @@
         core.scene.add(root);
         post = new H.PostFx(core.renderer);
         weather = H.weatherFx(core.scene);
-        hud = H.cameraHud(host, V.worldRenderMode, updateVision);
+        hud = H.cameraHud(host, V.worldRenderMode, updateVision, () => {
+          manual = true;
+          quality(post.enabled);
+        });
         observer.observe(tab, { attributes: true, attributeFilter: ["class", "hidden"] });
         document.addEventListener("visibilitychange", schedule);
         this.resize(host.clientWidth, host.clientHeight);
@@ -214,6 +226,7 @@
       panDelta: (dx, dy) => core.panDelta(dx, dy),
       resize(w, h) {
         core.resize(w, h);
+        quality(!post.enabled || (!manual && (w || window.innerWidth) <= 768));
         if (w && h && post.targets.length) post.resize(false);
         schedule();
       },
@@ -228,6 +241,7 @@
       },
       getDebugState() {
         return {
+          perfMode: post?.enabled ? "high" : "light",
           visionOverlay: Boolean(worldUI.visionOverlay),
           windStrength: H.windFx.uniforms.uWindStrength.value, windMps: H.windFx.mps,
           mode: "hd2d", cutaway: Boolean(worldUI.cutaway), camPreset: worldUI.camPreset, follow: worldUI.follow,

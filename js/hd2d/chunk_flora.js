@@ -133,8 +133,9 @@
         const finish = plant ? H.plantMaterial(shape) : kind ? material.clone() : material;
         const mesh = new T.InstancedMesh(geometry, finish, parts.length);
         if (kind) H.windBatch(mesh, kind, Float32Array.from(parts, part => part[2]));
-        mesh.userData.maxLevel = level;
-        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.userData.maxLevel = shape === "grass" ? 0 : level;
+        mesh.castShadow = shape !== "grass";
+        mesh.receiveShadow = true;
         parts.forEach(([matrix, color], i) => {
           mesh.setMatrixAt(i, matrix);
           mesh.setColorAt(i, color);

@@ -72,7 +72,7 @@
           const h = Math.min(cells, field.ny - y);
           const key = [w, h].join();
           if (!indices.has(key)) {
-            const strides = [1, 2, 4, 10].map(s => w % s || h % s ? 1 : s);
+            const strides = [1, 2, 5, 10].map(s => w % s || h % s ? 1 : s);
             indices.set(key, strides.map(s => triangles(w, h, s)));
           }
           const group = new T.Group();
@@ -108,7 +108,7 @@
         chunk.group.visible = this.frustum.intersectsBox(chunk.box);
         if (!chunk.group.visible) continue;
         const distance = chunk.box.distanceToPoint(camera.position);
-        const i = distance < 950 ? 0 : distance < 2100 ? 1 : distance < 3800 ? 2 : 3;
+        const i = distance < 780 ? 0 : distance < 1650 ? 1 : distance < 3000 ? 2 : 3;
         chunk.level = levels[i];
         chunk.land.geometry = chunk.variants[i];
         chunk.flora.visible = i < 3;

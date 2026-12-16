@@ -38,16 +38,32 @@
   H.focusWeather = (target, bounds, regions, climate, fallback) =>
     H.focusClimate(target, bounds, regions, climate)?.weather || fallback;
 
+  H.ridges = (x, y) => {
+    const fold = (u, v) => 1 - Math.abs(Math.sin(u + .85 * Math.sin(v) + .32 * Math.cos(u - v)));
+    return .56 * fold(x * .009, y * .012) + .29 * fold((y - x) * .017, x * .025)
+      + .15 * fold((x + y) * .032, y * .048);
+  };
+
   H.biomeGround = (regions, x, y, height, color) => {
-    const id = H.regionAt(regions, x, y)?.id;
+    const region = H.regionAt(regions, x, y);
+    const id = region?.id;
     if (!id) return height;
     const theme = H.theme(id);
-    const wave = Math.sin(x * .019 + 2 * Math.cos(y * .012));
-    const ridge = Math.abs(Math.sin(y * .017 + wave));
-    color.setHex(theme.soil).lerp(new H.THREE.Color(theme.rock), Math.max(0, ridge - .75));
-    if (id === "scorched_oasis") return height + wave * 5;
-    if (id === "arid_crags") return height + ridge * 13;
-    if (id === "alpine_snow") return height + ridge * 22;
-    return height;
+    const ridge = H.ridges(x, y);
+    const hills = Math.sin(x * .006 + Math.cos(y * .009)) * Math.cos(y * .007 + .6 * ridge);
+    color.setHex(theme.soil).lerp(new H.THREE.Color(theme.rock), Math.max(0, ridge - .62));
+    if (id === "scorched_oasis") {
+      const dune = Math.sin(.022 * x + .009 * y + 1.6 * Math.sin(y * .012) + ridge);
+      return height + hills * 9 + dune * (7 + 3 * hills) + ridge * 4;
+    }
+    if (id === "arid_crags" || id === "alpine_snow") {
+      const edge = H.shoreDistance({ points: region.polygon }, x, y);
+      const fade = H.THREE.MathUtils.smoothstep(edge, 0, 180);
+      const relief = id === "arid_crags" ? hills * 22 + 58 * H.THREE.MathUtils.smoothstep(ridge, .18, .82)
+        : hills * 34 + 128 * ridge ** 2;
+      return height + relief * fade;
+    }
+    if (id === "rainforest_basin") return height + hills * 14 + ridge * 12;
+    return height + hills * 4 + ridge * 3;
   };
 })(window.AgentpiaViewer.hd2d);

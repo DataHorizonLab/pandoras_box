@@ -37,12 +37,12 @@
     return "idle";
   }
 
-  function yard(bounds, roots, place) {
+  function yard(bounds, roots, place, dry) {
     const blocked = [...roots.values()].map(root => root.userData.apron);
     const used = [];
     function clear(x, y, gap = 15) {
       return x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY &&
-        !blocked.some(a => Math.abs(x - a.x) < a.width + 8 && Math.abs(y - a.y) < a.depth + 8) &&
+        dry({ x, y }, 8) && !blocked.some(a => Math.abs(x - a.x) < a.width + 8 && Math.abs(y - a.y) < a.depth + 8) &&
         !used.some(p => Math.hypot(x - p.x, y - p.y) < gap);
     }
     return (center, seed, pair) => {
@@ -71,7 +71,8 @@
     };
   }
 
-  H.residents = (parent, camera) => {
+  H.residents = (parent, camera, features) => {
+    let dry;
     const pins = new Map();
     const paths = new T.Group();
     const anchors = new Map();
@@ -88,7 +89,8 @@
     function refresh(ctx, place, roots, enabled) {
       const groups = new Map();
       const bounds = V.worldMapLayout.resolveBoundsBox(ctx.spSnap.coordinate_system.bounds);
-      const spread = yard(bounds, roots, place);
+      dry ??= H.clearance({ locs: [] }, bounds, (features || H.paths(ctx)).filter(f => f.water));
+      const spread = yard(bounds, roots, place, dry);
       const live = new Set();
       anchors.clear();
       feet.clear();
@@ -139,6 +141,10 @@
               }
             }
           } else pin.origin = place(pos);
+          if (pin.origin && (slotsInside[i] || !center)) {
+            const stand = { x: pin.origin.x + bounds.minX + bounds.w / 2, y: pin.origin.z + bounds.minY + bounds.h / 2 };
+            if (!dry(stand, 8)) pin.origin = spread(stand, p.a.id, false)[0];
+          }
           pin.mesh.visible = Boolean(pin.origin);
           if (!pin.origin) return;
           pin.motion = motion(p, action);

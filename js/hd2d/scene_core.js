@@ -74,9 +74,11 @@
 
     frame(bounds) {
       this.bounds = bounds;
+      this.shadowAnchor = null;
       const radius = Math.hypot(bounds.w, bounds.h);
       this.sun.position.set(-.58, 1, -.46).multiplyScalar(radius);
       this.lightOffset = this.sun.position.clone();
+      this.shadowMinute = undefined;
     }
 
     trackShadow() {
@@ -85,6 +87,8 @@
       const camera = sun.shadow.camera;
       const radius = Math.hypot(this.bounds.w, this.bounds.h);
       const span = this.preset === "overview" ? radius * .56 : 560;
+      if (camera.right === span && this.shadowAnchor?.distanceTo(target) <= 20) return;
+      this.shadowAnchor = target.clone();
       const step = 2 * span / sun.shadow.mapSize.x;
       const axis = lightOffset.clone().normalize();
       const right = axis.clone().cross(camera.up).normalize();
@@ -93,12 +97,12 @@
       for (const v of [right, up, axis]) {
         snapped.addScaledVector(v, Math.round(target.dot(v) / step) * step);
       }
-      if (camera.right !== span || !sun.target.position.equals(snapped)) {
+      if (camera.right !== span) {
         Object.assign(camera, { left: -span, right: span, top: span, bottom: -span, near: .1, far: radius * 3 });
         camera.updateProjectionMatrix();
-        sun.target.position.copy(snapped);
-        this.renderer.shadowMap.needsUpdate = true;
       }
+      sun.target.position.copy(snapped);
+      this.renderer.shadowMap.needsUpdate = true;
       sun.position.copy(lightOffset).add(snapped);
     }
 
@@ -148,19 +152,34 @@
       return { x: scale * (dx * cos + forward * sin), y: scale * (forward * cos - dx * sin) };
     }
 
+    quality(light) {
+      const size = light || this.width <= 768 ? 1024 : 2048;
+      const shadow = this.sun.shadow;
+      if (shadow.mapSize.x === size) return;
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.set(size, size);
+      this.shadowAnchor = null;
+      this.trackShadow();
+    }
+
     resize(w, h) {
       if (!w || !h) return;
       this.width = w;
       this.aspect = w / h;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2800000 / (w * h)));
+      const ratio = Math.min(window.devicePixelRatio || 1, w <= 768 ? 1.25 : 1.5);
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w, h, false);
     }
 
     lighting(minute, glass, weather, roots) {
       const day = this.skyFx.update(minute, weather, roots, this.sun, Math.hypot(this.bounds.w, this.bounds.h));
-      this.lightOffset.copy(this.sun.position);
-      this.trackShadow();
+      if (this.shadowMinute === undefined || Math.abs(minute - this.shadowMinute) >= 5 || !this.shadowAnchor) {
+        this.shadowMinute = minute;
+        this.lightOffset.copy(this.sun.position);
+        this.shadowAnchor = null;
+        this.trackShadow();
+      } else this.sun.position.copy(this.lightOffset).add(this.sun.target.position);
       if (weather === "snow" || weather === "blizzard") this.sun.color.setHex(0xc0e2ff);
       if (weather === "heatwave") this.sun.color.setHex(0xffc16d);
       this.sky.intensity = .39 + day * .88;

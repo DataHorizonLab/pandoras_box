@@ -15,15 +15,19 @@
     const focus = new T.Vector3(30, 16, 110);
     Object.assign(core, { camera, target: new T.Vector3(), center: new T.Vector3(), focus,
       bounds: { w: 1000, h: 600 }, aspect: .54, width: 360 });
+    Object.assign(core, { renderer: { shadowMap: {} }, sun: new T.DirectionalLight() });
+    core.frame(core.bounds);
     const vp = { zoom: 1, panX: 0, panY: 0, yaw: 0, camPreset: "character", follow: true };
     core.viewport(vp);
     check(core.distance === 240 && core.target.equals(focus), "initial follow");
     check(H.projectHead(focus, camera, 360, 600)?.y > 300, "character in foreground");
     check(!H.projectHead(camera.position.clone().multiplyScalar(2), camera, 360, 600), "behind camera");
     check(!H.projectHead(new T.Vector3(9999, 0, 0), camera, 360, 600), "outside viewport");
+    core.renderer.shadowMap.needsUpdate = false;
     focus.x += 20;
     core.viewport(vp, .02);
     check(core.target.x > 30 && core.target.x < focus.x, "smooth follow");
+    check(!core.renderer.shadowMap.needsUpdate, "gentle damping reuses shadow map");
     vp.follow = false;
     focus.x += 50;
     core.viewport(vp, 10);

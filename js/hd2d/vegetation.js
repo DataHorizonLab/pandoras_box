@@ -25,8 +25,8 @@
       batch.setColorAt(i, new T.Color(item.grassColor ?? base).multiplyScalar(1 + variation * (seed - .5)));
     });
     if (kind) H.windBatch(batch, kind, roots);
-    batch.userData.maxLevel = 1;
-    batch.castShadow = true;
+    batch.userData.maxLevel = kind === "grass" ? 0 : 1;
+    batch.castShadow = kind !== "grass";
     batch.receiveShadow = true;
     group.add(batch);
   }
@@ -80,11 +80,11 @@
     const batches = new Map();
     const unbounded = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
     const dry = clearance({ locs: [] }, unbounded, water);
-    for (let x = bounds.minX; x < bounds.maxX; x += 58) {
-      for (let y = bounds.minY; y < bounds.maxY; y += 58) {
+    for (let x = bounds.minX; x < bounds.maxX; x += 86) {
+      for (let y = bounds.minY; y < bounds.maxY; y += 86) {
         const seed = H.hash([x, y, "patch"]);
-        const cx = x + 58 * seed;
-        const cy = y + 58 * H.hash([y, x, "offset"]);
+        const cx = x + 86 * seed;
+        const cy = y + 86 * H.hash([y, x, "offset"]);
         for (let i = 0; i < 3 + seed * 6; i++) {
           const angle = H.hash([seed, i]) * 6.28;
           const p = { x: cx + i * 3 * Math.cos(angle), y: cy + i * 3 * Math.sin(angle) };

@@ -105,7 +105,7 @@
       const r = this.renderer;
       if (this.enabled) {
         this.average += .12 * (Math.min(ms, 180) - this.average);
-        this.slow = this.average > 47 ? this.slow + 1 : 0;
+        this.slow = this.average > 26 ? this.slow + 1 : 0;
         if (this.slow >= 20) this.dispose();
       }
       if (this.enabled) {

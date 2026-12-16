@@ -227,10 +227,16 @@
       if (raw.status === "ruined" || raw.durability === 0) ruinedStructure(group, key);
       else if (["lean_to", "crude_shelter", "shelter", "bivouac"].includes(key)) shelter(group, key === "lean_to");
       else if (!outdoor(group, key)) dwelling(group, key, home, glass, worn);
+      const footprint = new T.Box3().setFromObject(group);
+      if (footprint.isEmpty()) {
+        // Raycasts still reach open ground without a visible floor or a shadow.
+        const hit = new T.Mesh(new T.CircleGeometry(14, 16), new T.MeshBasicMaterial({ visible: false, side: T.DoubleSide }));
+        hit.rotation.x = -Math.PI / 2;
+        group.add(hit);
+      }
       group.traverse(node => {
         if (node.isMesh) node.userData.pickTarget = { kind: "location", id: loc.id };
       });
-      const footprint = new T.Box3().setFromObject(group);
       group.userData.apron = footprint.isEmpty()
         ? { x: loc.x, y: loc.y, width: 12, depth: 12 }
         : { x: loc.x, y: loc.y, width: footprint.max.x - group.position.x, depth: footprint.max.z - group.position.z };

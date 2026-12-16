@@ -31,17 +31,27 @@
   const layers = { wildlife, forests: regions.map(({ id, focus }) => ({ biome_id: id, x: focus[0], y: focus[1] + 300 })) };
   const ctx = { spSnap: { layers, environment }, locs: [] };
   const root = new T.Group();
-  const clear = H.clearance({ locs: [{ x: 200, y: 900 }] }, bounds, [
-    { points: [[10, 400], [900, 400]], width: 20 },
-    { polygon: true, points: [[20, 20], [500, 20], [500, 300], [20, 300]] },
-  ]);
-  for (const y of [100, 420, 900]) check(!clear({ x: 200, y }, 15), "flora clearance");
   const manager = new H.ChunkManager(bounds, regions);
-  const features = [{ water: true, width: 25, points: [[0, 1200], [6000, 2100]] }];
+  layers.terrain = [{ zone_type: "mountain", x: 500, y: 700, radius: 370, elevation_m: 320 }];
+  layers.water = [
+    { kind: "lake", id: "water:oasis_pool", basin_depth_m: 23, polygon: [[2600, 600], [3000, 600], [3000, 900], [2600, 900]] },
+    { kind: "river", width: 25, points: [[0, 1200], [6000, 2100]] },
+  ];
+  const features = H.paths(ctx);
+  const lake = features[0];
+  const clear = H.clearance({ locs: [{ x: 200, y: 900 }] }, bounds, features);
+  for (const [x, y] of [[2800, 740], [2000, 1510], [200, 900]]) check(!clear({ x, y }, 15), "flora clearance");
   const sample = H.buildTerrain(root, ctx, bounds, features, manager);
   const place = p => H.toWorld(p.x, p.y, sample(p.x, p.y), bounds);
+  const heights = Array.from({ length: 51 }, (_, i) => sample(i * 20, 700));
+  check(Math.max(...heights) - Math.min(...heights) >= 140, "sculpted peak");
+  check(sample(2800, 740) <= lake.level - 10 && lake.depth === 23, "deep basin");
+  H.buildPaths(root, ctx, bounds, features, sample, { value: 0 });
+  check(root.getObjectByName("cascade") && root.getObjectByName("artesian"), "physical sources");
   H.chunkFlora(manager, ctx, features, place);
   const chunks = manager.chunks;
+  const grid = chunks[0].land.geometry.attributes.position;
+  check(grid.getX(1) - grid.getX(0) === 20 && grid.count * chunks.length <= 65000, "chunk grid");
   const calm = H.resolveWindParams({ weather: "clear", wind_mps: 2 });
   const gale = H.resolveWindParams({ weather: "blizzard", wind_mps: 14 });
   check(gale.strength > 5 * calm.strength && gale.gust > calm.gust, "wind range");
@@ -77,6 +87,7 @@
         }
       }
       if (kind === "grass") {
+        check(!mesh.castShadow && mesh.receiveShadow && mesh.userData.maxLevel === 0, "near grass shadows");
         for (const resource of [mesh, mesh.material, mesh.customDepthMaterial, mesh.geometry]) {
           resource.addEventListener("dispose", () => windReleased++);
         }
@@ -127,12 +138,7 @@
   manager.update(core.camera);
   check(chunks.some(c => c.group.visible) && chunks.some(c => !c.group.visible), "frustum");
   const hud = document.createElement("div");
-  const map = H.minimap(hud, (bar, label) => {
-    const key = document.createElement("button");
-    key.textContent = label;
-    bar.append(key);
-    return key;
-  }, ui, {
+  const map = H.minimap(hud, bar => bar.appendChild(document.createElement("button")), ui, {
     preset(camPreset) {
       Object.assign(ui, { camPreset, follow: false, panX: 0, panY: 0, zoom: 1 });
       core.viewport(ui);
@@ -146,6 +152,17 @@
     const id = "agent:" + name;
     return [id, { a: { name, id }, x: [2000, 1000, 1100][i], y: 500 }];
   }));
+  const occupants = H.residents(root, core.camera, features);
+  const wet = [...placements.values()].map(p => ({ ...p, x: 2800, y: 740 }));
+  wet[2] = { ...wet[2], x: 2000, y: 1500 };
+  occupants({ placements: wet, spSnap: bundle.spatial }, place, new Map(), () => true);
+  check(occupants.feet.size === 3, "dry fallback retains residents");
+  for (const point of occupants.feet.values()) {
+    const rx = point.x + bounds.w / 2;
+    const ry = point.z + bounds.h / 2;
+    check(!H.insidePolygon(lake.points, rx, ry), "dry yard");
+    check(Math.abs(ry - 1200 - rx * .15) / Math.hypot(1, .15) > 20.5, "river setback");
+  }
   const climate = { weather: "clear" };
   const spSnap = { agents, environment: { biome_climate: { alpine_snow: climate } } };
   const context = { placements, spSnap };
@@ -163,6 +180,14 @@
     control.sync(world.view);
   });
   try {
+    backend.mount(host);
+    backend.resize(390, 650);
+    const light = [...host.querySelectorAll("button")].find(b => b.textContent === "⚡ 軽量");
+    check(backend.getDebugState().perfMode === "light", "mobile default");
+    for (const mode of ["high", "light"]) {
+      light.click();
+      check(backend.getDebugState().perfMode === mode, "quality " + mode);
+    }
     state.visionOverlay = false;
     const key = host.querySelector(".hd-vision");
     key.click();

@@ -84,7 +84,9 @@
       extendWaterEnd(r, false, polygons, rivers);
     }
     for (const f of rivers) {
-      if (!f.startJoin && (f.source.kind === "headwater_stream" || f.source.elevation_m > 80)) {
+      f.headwater = f.source.kind === "headwater_stream" || f.source.source_kind === "mountain_spring" ||
+        (!f.startJoin && f.source.kind !== "canal");
+      if (f.headwater && !f.startJoin?.polygon) {
         f.pool = H.springPool(f);
         raw.push(f.pool);
       }
@@ -167,7 +169,7 @@
     surface(parent, material, vertices, uv, indices, outside);
   }
 
-  function lake(parent, bounds, f, time) {
+  function lake(parent, bounds, f, time, sample) {
     const contour = f.points.map(([x, y]) => new T.Vector2(x, y));
     const vertices = [];
     const uv = [];
@@ -187,7 +189,7 @@
       }
       ids.set(key, vertices.length / 3);
       vertices.push(...H.toWorld(x, y, f.level + 1, bounds).toArray());
-      uv.push(edge, 1);
+      uv.push(edge, Math.max(0, f.level - sample(x, y)) / 10);
       return ids.get(key);
     }
     // Bisect shared long edges identically, including across concave ear triangles.
@@ -195,7 +197,7 @@
       const ab = a.distanceToSquared(b);
       const bc = b.distanceToSquared(c);
       const ca = c.distanceToSquared(a);
-      if (Math.max(ab, bc, ca) <= (f.spring ? 9 : 36)) {
+      if (Math.max(ab, bc, ca) <= (f.spring ? 9 : f.source.kind === "sea" ? 900 : 196)) {
         indices.push(vertex(a), vertex(b), vertex(c));
         return;
       }
@@ -235,7 +237,10 @@
   H.buildPaths = (parent, ctx, bounds, features, sample, time) => {
     for (const f of features) {
       if (f.polygon) {
-        lake(parent, bounds, f, time);
+        lake(parent, bounds, f, time, sample);
+        if (f.source.source_kind === "fault_artesian_spring" || f.source.id === "water:oasis_pool") {
+          H.oasisFault(parent, bounds, f, time);
+        }
         continue;
       }
       const closed = f.source.passable === false || f.source.durability <= 0;
@@ -243,7 +248,7 @@
       const material = f.water ? H.waterMaterial(f.source, time) :
         new T.MeshStandardMaterial({ color, side: T.DoubleSide });
       ribbon(parent, bounds, f, sample, material);
-      if (f.pool) H.springRocks(parent, bounds, f, sample);
+      if (f.headwater) H.springRocks(parent, bounds, f, sample, time);
     }
     for (const br of ctx.spSnap.layers?.bridges || []) bridge(parent, bounds, sample, br);
   };
