@@ -110,16 +110,40 @@
         const [u, v] = points[i];
         const dx = u - x;
         const dy = v - y;
-        const pad = width / 2 + field.step * 2;
+        const pad = width * .6 + field.step * 2;
         field.each(Math.min(x, u) - pad, Math.min(y, v) - pad,
           Math.abs(dx) + pad * 2, Math.abs(dy) + pad * 2, (k, a, b) => {
             const t = clamp(((a - x) * dx + (b - y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
             const distance = Math.hypot(a - x - t * dx, b - y - t * dy);
-            depth[k] = Math.max(depth[k], 1 - T.MathUtils.smoothstep(distance, width * .28, pad));
+            depth[k] = Math.max(depth[k], 1 - T.MathUtils.smoothstep(distance, width * .5, pad));
           });
       }
     }
     return depth;
+  }
+
+  function cutRiverBeds(field, features) {
+    const { pos, each, sampleHeight, step } = field;
+    for (const { points, width, water, polygon } of features) {
+      if (!water || polygon || points.length < 2) continue;
+      const heights = points.map(([x, y]) => sampleHeight(x, y));
+      const pad = width * .6 + step * 1.8;
+      for (let i = 1; i < points.length; i++) {
+        const [x, y] = points[i - 1];
+        const [u, v] = points[i];
+        const dx = u - x;
+        const dy = v - y;
+        const lenSq = dx * dx + dy * dy || 1;
+        each(Math.min(x, u) - pad, Math.min(y, v) - pad, Math.abs(dx) + pad * 2, Math.abs(dy) + pad * 2, (k, a, b) => {
+          const t = clamp(((a - x) * dx + (b - y) * dy) / lenSq, 0, 1);
+          const dist = Math.hypot(a - x - t * dx, b - y - t * dy);
+          if (dist >= pad) return;
+          const w = 1 - T.MathUtils.smoothstep(dist, width * .52, pad);
+          const bed = T.MathUtils.lerp(heights[i - 1], heights[i], t) - 4.4;
+          if (pos.getY(k) > bed) pos.setY(k, T.MathUtils.lerp(pos.getY(k), bed, w));
+        });
+      }
+    }
   }
 
   H.buildTerrain = (group, ctx, bounds, features, chunks) => {
@@ -146,13 +170,14 @@
         const inland = H.insidePolygon(sea.points, x, y) ? 0 : H.shoreDistance(sea, x, y);
         h *= T.MathUtils.smoothstep(inland, 0, 280);
       }
-      const carve = wet[k] * (4.5 + Math.min(14, Math.max(0, h) * .14));
+      const carve = wet[k] * (2.5 + Math.min(8, Math.max(0, h) * .08));
       pos.setY(k, h - carve - road[k] * .8);
       const patch = .12 * Math.sin(x * .027 + Math.cos(y * .017)) * Math.cos(y * .033);
       const noise = chunks ? (Math.imul(k, 2654435761) >>> 0) / 4294967296 : H.hash(k + ":grass");
       tint.lerp(sand, wet[k] * .85).multiplyScalar(.9 + patch + noise * .2);
       colors.setXYZ(k, tint.r, tint.g, tint.b);
     });
+    cutRiverBeds(field, features);
     for (const tree of layers.forests || []) {
       if (!H.positioned(tree) || tree.cleared) continue;
       each(tree.x - 25, tree.y - 25, 50, 50, (k, x, y) => {
@@ -197,9 +222,10 @@
         const inside = H.insidePolygon(f.points, x, y);
         const d = H.shoreDistance(f, x, y);
         const slope = T.MathUtils.smoothstep(d, 0, f.spring ? f.width : f.depth * 2.6);
-        const bed = f.level - (inside ? T.MathUtils.lerp(.4, f.depth, slope) : .4);
+        const channelCut = wet[k] * 3.8;
+        const bed = f.level - (inside ? Math.max(channelCut, T.MathUtils.lerp(.4, f.depth, slope)) : .4 + channelCut);
         const blend = inside ? 1 : 1 - T.MathUtils.smoothstep(d, 0, skirt);
-        pos.setY(k, T.MathUtils.lerp(pos.getY(k), bed, blend));
+        pos.setY(k, T.MathUtils.lerp(pos.getY(k), bed, Math.max(blend, wet[k] * .85)));
         wet[k] = Math.max(wet[k], blend);
         tint.fromBufferAttribute(colors, k).lerp(sand, blend * .65);
         colors.setXYZ(k, tint.r, tint.g, tint.b);

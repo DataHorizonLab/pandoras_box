@@ -54,7 +54,7 @@
           return h + .14 * valueNoise(turn * p * 2.13 - 8.3);
         }
         void main() {
-          if (shore < .5 && boundary <= 0.) discard;
+          if (shore < .5 && boundary <= -10.) discard;
           float t = time * speed;
           vec2 p = turn * point.xz * .061;
           vec2 drift = vec2(.09, -.064) * t;
@@ -89,6 +89,7 @@
           float inlet = .9 * (1. - smoothstep(.59, 1., edge));
           alpha *= smoothstep(0., .7, joinFade);
           alpha += inlet * (1. - smoothstep(0., .7, joinFade));
+          if (shore < .5) alpha *= smoothstep(-10., 2., boundary);
           gl_FragColor = vec4(c * mix(vec3(.09, .17, .32), vec3(1.), daylight), alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

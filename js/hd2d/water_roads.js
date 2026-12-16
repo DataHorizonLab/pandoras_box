@@ -84,9 +84,8 @@
       extendWaterEnd(r, false, polygons, rivers);
     }
     for (const f of rivers) {
-      f.headwater = f.source.kind === "headwater_stream" || f.source.source_kind === "mountain_spring" ||
-        (!f.startJoin && f.source.kind !== "canal");
-      if (f.headwater && !f.startJoin?.polygon) {
+      f.headwater = !f.startJoin && f.source.kind !== "canal";
+      if (f.headwater) {
         f.pool = H.springPool(f);
         raw.push(f.pool);
       }
@@ -154,10 +153,12 @@
         const u = x + normal.x * w * side / 2;
         const v = y + normal.y * w * side / 2;
         const { dist, basin, fade } = junction(f, u, v);
-        let h = f.water ? floor + (side ? .6 : 1.4) : Math.max(floor, sample(u, v)) + .65;
+        const localGround = sample(u, v);
+        const midGround = f.water ? Math.max(localGround, sample((x + u) * .5, (y + v) * .5)) : localGround;
+        let h = f.water ? Math.max(floor + (side ? .9 : 1.5), midGround + .8) : Math.max(floor, localGround) + .65;
         if (basin?.polygon) {
-          const t = T.MathUtils.smoothstep(dist, 0, 12);
-          h = T.MathUtils.lerp(basin.level + 1, h, t);
+          const t = T.MathUtils.smoothstep(dist, 0, 22);
+          h = dist < 0 ? basin.level + 1.08 : Math.max(T.MathUtils.lerp(basin.level + 1.08, h, t), midGround + .65);
         }
         vertices.push(...H.toWorld(u, v, h, bounds).toArray());
         uv.push(side, fade);
@@ -182,14 +183,16 @@
       const { x, y } = p;
       const depth = H.shoreDistance(f, x, y);
       let edge = Math.max(0, 1 - depth / band);
+      let mouth = 0;
       for (const river of f.mouths || []) {
-        if (!edge) break;
         const d = nearestSegmentPoint(x, y, river.points, false).dist;
-        edge *= T.MathUtils.smoothstep(d / river.width, .32, .85);
+        const m = 1 - T.MathUtils.smoothstep(d / river.width, .3, .68);
+        mouth = Math.max(mouth, m);
+        edge *= 1 - m;
       }
       ids.set(key, vertices.length / 3);
       vertices.push(...H.toWorld(x, y, f.level + 1, bounds).toArray());
-      uv.push(edge, Math.max(0, f.level - sample(x, y)) / 10);
+      uv.push(edge, Math.max(mouth * 1.05, Math.max(0, f.level - sample(x, y)) / 10));
       return ids.get(key);
     }
     // Bisect shared long edges identically, including across concave ear triangles.
