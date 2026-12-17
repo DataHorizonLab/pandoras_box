@@ -229,9 +229,14 @@
       const ndc = new this.THREE.Vector2((sx / cw) * 2 - 1, -(sy / ch) * 2 + 1);
       this.raycaster.setFromCamera(ndc, this.camera);
       let hitPt = null;
-      if (this.topMesh) {
-        const hits = this.raycaster.intersectObject(this.topMesh, false);
-        if (hits.length) hitPt = hits[0].point;
+      let hitWorldMesh = false;
+      const targets = this.worldGroup.children.filter(o => o !== this.focusRing);
+      if (targets.length) {
+        const hits = this.raycaster.intersectObjects(targets, true);
+        if (hits.length) {
+          hitPt = hits[0].point;
+          hitWorldMesh = true;
+        }
       }
       if (!hitPt) {
         const plane = new this.THREE.Plane(new this.THREE.Vector3(0, 1, 0), 0);
@@ -247,7 +252,8 @@
         const d2 = dx * dx + dz * dz;
         if (d2 < bestD2) { bestD2 = d2; best = reg; }
       }
-      const maxR = Math.sqrt(Math.max(1, Number((best && best.area_m2) || 100000)) / 2.1);
+      if (hitWorldMesh && best) return best;
+      const maxR = Math.sqrt(Math.max(1, Number((best && best.area_m2) || 100000)) / 1.5);
       return best && bestD2 <= maxR * maxR ? best : null;
     }
 

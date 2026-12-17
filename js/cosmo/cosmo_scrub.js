@@ -47,17 +47,30 @@
         }).join("")
       : '<div class="cosmo-sub">現存する物理痕跡なし（風化・未形成）</div>';
 
+    const metabJp = {
+      photosynthesis: "光合成",
+      chemosynthesis: "化学合成",
+      heterotrophy: "従属栄養",
+    };
     const bioHtml = pops.length
       ? pops.map(([lid, pop]) => {
           const ln = (meta.lineages || {})[lid] || {};
-          return '<span class="cosmo-pill">' + V.esc(lid) + " (" + V.esc(ln.metabolism || "?") + ": " + Number(pop).toFixed(2) + ")</span>";
+          const mLbl = metabJp[ln.metabolism] || ln.metabolism || "未知代謝";
+          return '<span class="cosmo-pill">' + V.esc(lid) + "（" + V.esc(mLbl) + " · 群量 " + Number(pop).toFixed(2) + "）</span>";
         }).join("")
       : '<span class="cosmo-sub">生体なし</span>';
+
+    const tags = [];
+    if (Number(reg.biomass_total || 0) > 0.35) tags.push("🌿 原始生物コロニー（藻類マット・群生）");
+    if (Number(reg.vent_flux_j || 0) >= 18) tags.push("🌋 熱水噴出孔（エネルギー源）");
+    if (Number(reg.water_depth_m || 0) >= 0.35) tags.push("💧 原始水域");
+    const tagHtml = tags.length ? '<div class="cosmo-row" style="color:#86efac;">' + V.esc(tags.join(" / ")) + "</div>" : "";
 
     panelEl.innerHTML =
       '<div class="cosmo-card-head"><strong>' + V.esc(reg.region_id) +
       '</strong> <span class="mono">(' + V.esc(reg.q) + "," + V.esc(reg.r) + ")</span>" +
       '<button type="button" class="cosmo-close" id="cosmoCloseCard">×</button></div>' +
+      tagHtml +
       '<div class="cosmo-stats">' +
       "<span>標高 " + Number(reg.elevation_m || 0).toFixed(1) + "m</span>" +
       "<span>水深 " + Number(reg.water_depth_m || 0).toFixed(2) + "m</span>" +
@@ -157,7 +170,8 @@
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (!controller.isScrubbing()) {
-        if (Math.hypot(dx, dy) > 10) {
+        const threshPx = ev.pointerType === "touch" ? 18 : 10;
+        if (Math.hypot(dx, dy) > threshPx) {
           movedFar = true;
           cancelTimer();
           controller.panBy(dx, dy);
@@ -194,8 +208,11 @@
         return;
       }
       const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (!movedFar && dist <= 10 && hitReg) {
-        controller.selectRegion(hitReg);
+      const tapMax = ev.pointerType === "touch" ? 20 : 10;
+      if (!movedFar && dist <= tapMax) {
+        const rect = canvas.getBoundingClientRect();
+        const picked = hitReg || controller.hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
+        if (picked) controller.selectRegion(picked);
       }
       primaryId = null;
     }
