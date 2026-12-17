@@ -109,11 +109,19 @@
 
   function updateHudTelemetry(els, ep, meta, uiState) {
     if (!els || !ep || !meta) return;
+    const tc = ep.time_concept || null;
     const orb = ep.orbital || null;
-    const orbTxt = orb && orb.local_time_label ? " · " + orb.local_time_label : "";
-    const timeStr = orb && orb.local_time_label && Number(ep.world_time_years || 0) < 1
-      ? ep.epoch_key + " (" + orb.local_time_label + ")"
-      : ep.epoch_key + " (" + C.scrub.formatYears(ep.world_time_years) + orbTxt + ")";
+    const lsCount = Array.isArray(ep.light_sources) ? ep.light_sources.length : null;
+    const lsTxt = lsCount === null ? "" : lsCount === 0 ? " · 無恒星" : lsCount === 2 ? " · 連星" : "";
+    let timeStr = ep.epoch_key + " (" + C.scrub.formatYears(ep.world_time_years) + ")";
+    if (tc) {
+      const cyc = tc.cycle_index !== undefined ? tc.unit_name + " " + Number(tc.cycle_index).toFixed(1) : tc.unit_name;
+      timeStr = "Step " + (ep.step !== undefined ? ep.step : ep.tick) + " · " + (tc.era_name || "") + " (" + cyc + ")" + lsTxt;
+    } else if (orb && orb.local_time_label) {
+      timeStr = Number(ep.world_time_years || 0) < 1
+        ? ep.epoch_key + " (" + orb.local_time_label + ")"
+        : ep.epoch_key + " (" + C.scrub.formatYears(ep.world_time_years) + " · " + orb.local_time_label + ")";
+    }
     els.timeBadgeEl.textContent = timeStr;
     const topClock = document.querySelector(".shell-clock");
     if (topClock) topClock.textContent = timeStr;

@@ -3,6 +3,30 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
+                       "world_id":  "cosmogenesis_gemma_binary",
+                       "world_name":  "連星 MAGI 宇宙（2恒星・Gemma 4 実推論）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  24,
+                       "latest_years":  0.0027397260273972594,
+                       "region_count":  29,
+                       "lineage_count":  4,
+                       "meta_rel":  "data/cosmogenesis_gemma_binary/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_gemma_binary/epochs"
+                   },
+                   {
+                       "world_id":  "cosmogenesis_gemma_starless",
+                       "world_name":  "無恒星・暗黒熱水 MAGI 宇宙（0恒星・Gemma 4 実推論）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  24,
+                       "latest_years":  0.0027397260273972594,
+                       "region_count":  19,
+                       "lineage_count":  3,
+                       "meta_rel":  "data/cosmogenesis_gemma_starless/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_gemma_starless/epochs"
+                   },
+                   {
                        "world_id":  "cosmogenesis_gemma_magi",
                        "world_name":  "Gemma 4 MAGI 宇宙（1800万年・3体合議・実GPU推論）",
                        "format":  "cosmo_split_v1",

@@ -34,6 +34,7 @@
       "js/cosmo/cosmo_terrain_data.js",
       "js/cosmo/cosmo_mesh_builder.js",
       "js/cosmo/cosmo_water_accents.js",
+      "js/cosmo/cosmo_lighting.js",
       "js/cosmo/cosmo_scene3d.js",
       "js/cosmo/cosmo_hud.js",
       "js/cosmo/cosmo_magi_panel.js",

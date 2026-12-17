@@ -13,9 +13,19 @@
     const visible = hist.filter(h => Number(h.tick || 0) <= epTick);
     const latest = visible.length ? visible[visible.length - 1] : null;
     const parentId = meta && meta.parent_world_id;
-    const mvHtml = parentId
-      ? '<div class="cosmo-row" style="color:#c4b5fd;">🌌 分岐宇宙（親: ' + V.esc(parentId) + " / T" + V.esc(meta.branch_tick || 0) + "）</div>"
+    const tc = (epoch && epoch.time_concept) || (meta && meta.time_concept) || null;
+    const ls = (epoch && epoch.light_sources) || (meta && meta.light_sources) || null;
+    const tcHtml = tc
+      ? '<div class="cosmo-row" style="color:#93c5fd;">⏱ 世界定義の時間: ' + V.esc(tc.era_name || "-") +
+        " / 1" + V.esc(tc.unit_name || "周期") + "=" + V.esc(tc.steps_per_cycle) + "step · 束幅" + V.esc(tc.steps_per_bundle) + "step</div>"
       : "";
+    const lsHtml = Array.isArray(ls)
+      ? '<div class="cosmo-row" style="color:#fcd34d;">☀ 光源(' + ls.length + "): " +
+        (ls.length ? ls.map(s => V.esc(s.source_id) + " " + Math.round(Number(s.color_temp_k || 5700)) + "K").join(", ") : "無恒星（熱水光のみ）") + "</div>"
+      : "";
+    const mvHtml = (parentId
+      ? '<div class="cosmo-row" style="color:#c4b5fd;">🌌 分岐宇宙（親: ' + V.esc(parentId) + " / T" + V.esc(meta.branch_tick || 0) + "）</div>"
+      : "") + tcHtml + lsHtml;
 
     if (!hist.length) {
       panelEl.innerHTML =
