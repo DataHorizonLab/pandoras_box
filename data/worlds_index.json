@@ -27,6 +27,30 @@
                        "epochs_dir_rel":  "data/cosmogenesis_barren/epochs"
                    },
                    {
+                       "world_id":  "cosmogenesis_day24",
+                       "world_name":  "24時間自転惑星（昼夜・光合成サイクル）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  64,
+                       "latest_years":  0.007305936073059353,
+                       "region_count":  34,
+                       "lineage_count":  3,
+                       "meta_rel":  "data/cosmogenesis_day24/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_day24/epochs"
+                   },
+                   {
+                       "world_id":  "cosmogenesis_tidally_locked",
+                       "world_name":  "潮汐ロック惑星（永遠の昼と永遠の夜）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  64,
+                       "latest_years":  0.007305936073059353,
+                       "region_count":  31,
+                       "lineage_count":  3,
+                       "meta_rel":  "data/cosmogenesis_tidally_locked/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_tidally_locked/epochs"
+                   },
+                   {
                        "world_id":  "cosmogenesis_twin_wet",
                        "world_name":  "双子惑星B（多雨・高地殻活動）",
                        "format":  "cosmo_split_v1",

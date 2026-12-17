@@ -33,7 +33,8 @@
       '    <button type="button" class="cosmo-btn" data-cam="map">真上</button>' +
       '    <button type="button" class="cosmo-btn" data-cam="section">断面</button>' +
       '    <span class="cosmo-sep">|</span>' +
-      '    <button type="button" class="cosmo-btn active" data-mood="day" title="昼">☀</button>' +
+      '    <button type="button" class="cosmo-btn active" data-mood="auto" title="惑星時刻連動">自動</button>' +
+      '    <button type="button" class="cosmo-btn" data-mood="day" title="昼">☀</button>' +
       '    <button type="button" class="cosmo-btn" data-mood="sunset" title="夕">🌇</button>' +
       '    <button type="button" class="cosmo-btn" data-mood="night" title="夜">🌙</button>' +
       '    <span class="cosmo-sep">|</span>' +
@@ -105,7 +106,14 @@
 
   function updateHudTelemetry(els, ep, meta, uiState) {
     if (!els || !ep || !meta) return;
-    els.timeBadgeEl.textContent = ep.epoch_key + " (" + C.scrub.formatYears(ep.world_time_years) + ")";
+    const orb = ep.orbital || null;
+    const orbTxt = orb && orb.local_time_label ? " · " + orb.local_time_label : "";
+    const timeStr = orb && orb.local_time_label && Number(ep.world_time_years || 0) < 1
+      ? ep.epoch_key + " (" + orb.local_time_label + ")"
+      : ep.epoch_key + " (" + C.scrub.formatYears(ep.world_time_years) + orbTxt + ")";
+    els.timeBadgeEl.textContent = timeStr;
+    const topClock = document.querySelector(".shell-clock");
+    if (topClock) topClock.textContent = timeStr;
     els.sliderEl.value = String(uiState.epochIdx);
     const ext = ep.extent || {};
     const areaKm2 = (Number(ext.total_area_m2 || 0) / 1e6).toFixed(2);

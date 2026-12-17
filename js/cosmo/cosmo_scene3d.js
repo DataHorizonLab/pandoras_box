@@ -105,18 +105,35 @@
       this.field = null;
       this.epoch = null;
       this.cacheKey = "";
-      this.mood = "day";
+      this.mood = "auto";
       this.camMode = "diorama";
       this.cam = { yaw: 0.62, pitch: 0.72, panX: 0, panZ: 0, zoom: 1 };
       this.active = false;
       this.rafId = 0;
       this.lastTickMs = 0;
-      this.setMood("day");
+      this.setMood("auto");
     }
 
     setMood(moodKey) {
-      const m = MOODS[moodKey] || MOODS.day;
-      this.mood = MOODS[moodKey] ? moodKey : "day";
+      this.mood = moodKey === "auto" || MOODS[moodKey] ? moodKey : "auto";
+      const orb = this.epoch && this.epoch.orbital;
+      let resolved = this.mood;
+      let sunVec = null;
+      if (resolved === "auto") {
+        if (orb && orb.tidally_locked) {
+          resolved = "sunset";
+          sunVec = [1.6, 0.58, 0.15];
+        } else if (orb && typeof orb.diurnal_phase_01 === "number") {
+          const ph = ((orb.diurnal_phase_01 % 1) + 1) % 1;
+          const elevSin = -Math.cos(ph * Math.PI * 2);
+          resolved = elevSin > 0.28 ? "day" : elevSin > -0.22 ? "sunset" : "night";
+          sunVec = [Math.sin(ph * Math.PI * 2) * 1.45, Math.max(0.32, elevSin * 1.35 + 0.35), 0.65];
+        } else {
+          resolved = "day";
+        }
+      }
+      const m = MOODS[resolved] || MOODS.day;
+      const pos = sunVec || m.sunPos;
       this.scene.background = new this.THREE.Color(m.bg);
       this.scene.fog = new this.THREE.FogExp2(m.fog, m.fogD);
       this.sun.color.setHex(m.sunCol);
@@ -131,8 +148,8 @@
       const sp = this.field ? this.field.span : 1600;
       const cx = this.field ? this.field.cx : 0;
       const cz = this.field ? this.field.cz : 0;
-      this.sun.position.set(cx + m.sunPos[0] * sp, m.sunPos[1] * sp, cz + m.sunPos[2] * sp);
-      this.rim.position.set(cx - m.sunPos[0] * sp, sp * 0.45, cz - m.sunPos[2] * sp);
+      this.sun.position.set(cx + pos[0] * sp, pos[1] * sp, cz + pos[2] * sp);
+      this.rim.position.set(cx - pos[0] * sp, sp * 0.45, cz - pos[2] * sp);
       this.renderer.render(this.scene, this.camera);
     }
 

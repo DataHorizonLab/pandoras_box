@@ -75,6 +75,7 @@
       "<span>標高 " + Number(reg.elevation_m || 0).toFixed(1) + "m</span>" +
       "<span>水深 " + Number(reg.water_depth_m || 0).toFixed(2) + "m</span>" +
       "<span>熱 " + Number(reg.thermal_j || 0).toFixed(1) + "J</span>" +
+      (reg.insolation_01 !== undefined ? "<span>日射 " + Math.round(Number(reg.insolation_01) * 100) + "%</span>" : "") +
       "<span>歪み " + Number(reg.strain || 0).toFixed(2) + "</span>" +
       "</div>" +
       '<div class="cosmo-sec"><strong>現存生物</strong><div>' + bioHtml + "</div></div>" +
