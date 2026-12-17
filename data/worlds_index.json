@@ -3,6 +3,18 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
+                       "world_id":  "cosmogenesis_gemma_magi",
+                       "world_name":  "Gemma 4 MAGI 宇宙（3体合議・実GPU推論）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  24,
+                       "latest_years":  0.0027397260273972594,
+                       "region_count":  25,
+                       "lineage_count":  3,
+                       "meta_rel":  "data/cosmogenesis_gemma_magi/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_gemma_magi/epochs"
+                   },
+                   {
                        "world_id":  "cosmogenesis_alpha",
                        "world_name":  "創世アルファ（脈動・進化・化石）",
                        "format":  "cosmo_split_v1",
