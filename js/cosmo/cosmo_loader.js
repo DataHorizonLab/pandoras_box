@@ -1,10 +1,9 @@
 "use strict";
 
-// Cosmogenesis split-JSON loader (`cosmo_split_v1`) + Observation Lens HUD + Quiet Chronicles.
+// Cosmogenesis split-JSON loader (`cosmo_split_v1`) + Observation Lens HUD + Mobile Touch Fit.
 (function (global) {
   const V = global.AgentpiaViewer;
   const C = (global.CosmoViewer = global.CosmoViewer || {});
-
   let depsLoaded = false;
   let stageEl = null;
   let canvasEl = null;
@@ -17,18 +16,9 @@
   let playTimer = null;
 
   const uiState = {
-    active: false,
-    worldMeta: null,
-    meta: null,
-    epochsCache: new Map(),
-    epochIdx: 0,
-    lens: "surface",
-    scrubMode: "coord",
-    scrubActive: false,
-    scrubFocus: null,
-    scrubGen: 0,
-    selectedRegion: null,
-    lastTransform: null,
+    active: false, worldMeta: null, meta: null, epochsCache: new Map(), epochIdx: 0,
+    lens: "surface", scrubMode: "coord", scrubActive: false, scrubFocus: null, scrubGen: 0,
+    selectedRegion: null, lastTransform: null,
     cam: { cx: 0, cy: 0, scale: 1, zoom: 1, locked: false, hasInit: false },
   };
 
@@ -44,6 +34,7 @@
 
   async function ensureDeps() {
     if (depsLoaded) return;
+    await loadScript("js/cosmo/cosmo_field.js");
     await loadScript("js/cosmo/cosmo_renderer.js");
     await loadScript("js/cosmo/cosmo_scrub.js");
     depsLoaded = true;
@@ -56,6 +47,25 @@
     link.rel = "stylesheet";
     link.href = "styles/cosmo_view.css";
     document.head.appendChild(link);
+  }
+
+  function zoomBy(factor, panDx, panDy) {
+    const prev = uiState.cam.zoom;
+    const next = Math.max(0.45, Math.min(4.0, prev * factor));
+    const ratio = next / Math.max(0.001, prev);
+    uiState.cam.zoom = next;
+    if ((uiState.lastTransform && uiState.cam.locked) || panDx || panDy) {
+      uiState.cam.locked = true;
+      uiState.cam.scale = Math.max(0.001, uiState.cam.scale * ratio);
+      uiState.cam.cx -= (panDx || 0) / uiState.cam.scale;
+      uiState.cam.cy -= (panDy || 0) / uiState.cam.scale;
+    }
+    redraw();
+  }
+
+  function resetCamera() {
+    uiState.cam = { cx: 0, cy: 0, scale: 1, zoom: 1, locked: false, hasInit: false };
+    redraw();
   }
 
   function ensureStageDom() {
@@ -79,8 +89,13 @@
       '  <div class="cosmo-bar" id="cosmoModeBar">' +
       '    <button type="button" class="cosmo-btn active" data-mode="coord">座標の過去</button>' +
       '    <button type="button" class="cosmo-btn" data-mode="region">土地の過去</button>' +
+      '    <span class="cosmo-stat-text" id="cosmoStats"></span>' +
       "  </div>" +
-      '  <div class="cosmo-bar" id="cosmoStats"></div>' +
+      "</div>" +
+      '<div class="cosmo-zoom-pad">' +
+      '  <button type="button" id="cosmoZoomIn" aria-label="拡大">+</button>' +
+      '  <button type="button" id="cosmoZoomOut" aria-label="縮小">−</button>' +
+      '  <button type="button" id="cosmoZoomFit" aria-label="全体表示">◎</button>' +
       "</div>" +
       '<div class="cosmo-scrub-pill" id="cosmoScrubPill" hidden></div>' +
       '<div class="cosmo-card" id="cosmoCard" hidden></div>' +
@@ -115,8 +130,12 @@
       for (const b of stageEl.querySelectorAll("#cosmoModeBar button")) b.classList.toggle("active", b === btn);
       redraw();
     });
-    sliderEl.addEventListener("input", () => { showEpochIndex(Number(sliderEl.value)); });
+    stageEl.querySelector("#cosmoZoomIn").addEventListener("click", () => zoomBy(1.25, 0, 0));
+    stageEl.querySelector("#cosmoZoomOut").addEventListener("click", () => zoomBy(0.8, 0, 0));
+    stageEl.querySelector("#cosmoZoomFit").addEventListener("click", resetCamera);
+    sliderEl.addEventListener("input", () => showEpochIndex(Number(sliderEl.value)));
     stageEl.querySelector("#cosmoPlayBtn").addEventListener("click", togglePlay);
+
     C.scrub.bindCanvasInteractions(canvasEl, {
       hitTest: (sx, sy) => C.renderer.hitTestRegion(sx, sy, currentEpoch(), uiState.lastTransform),
       getEpochIndex: () => uiState.epochIdx,
@@ -129,11 +148,7 @@
         uiState.cam.cy -= dy / uiState.lastTransform.scale;
         redraw();
       },
-      zoomBy: factor => {
-        uiState.cam.zoom = Math.max(0.45, Math.min(3.5, uiState.cam.zoom * factor));
-        uiState.cam.locked = false;
-        redraw();
-      },
+      zoomAt: (factor, panDx, panDy) => zoomBy(factor, panDx, panDy),
       beginScrub: (reg, gen) => {
         uiState.scrubActive = true;
         uiState.scrubFocus = reg;
@@ -142,10 +157,7 @@
         updateScrubBanner();
         redraw();
       },
-      scrubTo: (idx, gen) => {
-        if (gen !== uiState.scrubGen) return;
-        showEpochIndex(idx, gen);
-      },
+      scrubTo: (idx, gen) => { if (gen === uiState.scrubGen) showEpochIndex(idx, gen); },
       endScrub: (returnIdx, gen) => {
         uiState.scrubActive = false;
         uiState.scrubFocus = null;
@@ -160,7 +172,12 @@
         redraw();
       },
     });
-    global.addEventListener("resize", () => { if (uiState.active) redraw(); });
+    global.addEventListener("resize", () => {
+      if (!uiState.active) return;
+      uiState.cam.locked = false;
+      uiState.cam.hasInit = false;
+      redraw();
+    });
   }
 
   function currentEpoch() {
@@ -180,10 +197,7 @@
 
   function updateScrubBanner() {
     if (!scrubBannerEl) return;
-    if (!uiState.scrubActive) {
-      scrubBannerEl.hidden = true;
-      return;
-    }
+    if (!uiState.scrubActive) { scrubBannerEl.hidden = true; return; }
     const ep = currentEpoch();
     const modeTxt = uiState.scrubMode === "region" ? "土地の過去" : "座標の過去";
     scrubBannerEl.textContent = "その頃、ここは（" + modeTxt + "）· " + (ep ? ep.epoch_key + " / " + C.scrub.formatYears(ep.world_time_years) : "");
@@ -199,23 +213,17 @@
     const ext = ep.extent || {};
     const areaKm2 = (Number(ext.total_area_m2 || 0) / 1e6).toFixed(2);
     const linTxt = uiState.meta.lineages && Object.keys(uiState.meta.lineages).length
-      ? "系統 " + ep.extant_lineages + "/" + ep.lineage_count
-      : "無生命（自然結果）";
+      ? "系統" + ep.extant_lineages + "/" + ep.lineage_count : "無生命";
     if (statsEl) {
-      statsEl.innerHTML =
-        '<span class="cosmo-btn">領域 ' + V.esc(ext.active_region_count || 0) + "</span>" +
-        '<span class="cosmo-btn">面積 ' + V.esc(areaKm2) + "km²</span>" +
-        '<span class="cosmo-btn">島数 ' + V.esc(ext.connected_components || 0) + "</span>" +
-        '<span class="cosmo-btn">' + V.esc(linTxt) + "</span>";
+      statsEl.textContent = (ext.active_region_count || 0) + "領域 · " + areaKm2 + "km² · " + (ext.connected_components || 0) + "島 · " + linTxt;
     }
     const ch = (uiState.meta.chronicles || []).find(c => c.epoch_key === ep.epoch_key) ||
       (uiState.meta.chronicles || [])[Math.max(0, (uiState.meta.chronicles || []).length - 1)];
     const diag = ep.abiogenesis_diag || {};
     const blocker = (!ep.lineage_count && (diag.blocking_factors || []).length)
-      ? " / 生命未成立要因: " + diag.blocking_factors.join(", ") : "";
+      ? " / 生命未成立: " + diag.blocking_factors.join(", ") : "";
     if (chronicleEl) {
-      chronicleEl.textContent = (ch ? ch.note : "静かな時間が流れています。") + blocker +
-        "（土地を長押し＋左右スライドで時間を遡れます）";
+      chronicleEl.textContent = (ch ? ch.note : "静かな時間が流れています。") + blocker + "（長押し左右で時間を遡る）";
     }
     updateScrubBanner();
   }
@@ -242,8 +250,7 @@
     if (btn) btn.textContent = "Ⅱ";
     playTimer = setInterval(() => {
       const n = ((uiState.meta && uiState.meta.epoch_keys) || []).length;
-      if (!n) return;
-      showEpochIndex((uiState.epochIdx + 1) % n);
+      if (n) showEpochIndex((uiState.epochIdx + 1) % n);
     }, 520);
   }
 
@@ -253,7 +260,9 @@
     const mapTab = document.getElementById("worldMapTab");
     if (mapTab) {
       for (const child of mapTab.children) {
-        if (child !== stageEl) child.style.display = uiState.active ? "none" : "";
+        if (child !== stageEl && !child.classList.contains("shell-panel")) {
+          child.style.display = uiState.active ? "none" : "";
+        }
       }
     }
     if (!uiState.active && playTimer) togglePlay();
@@ -269,16 +278,12 @@
     uiState.cam = { cx: 0, cy: 0, scale: 1, zoom: 1, locked: false, hasInit: false };
     if (cardEl) cardEl.hidden = true;
     const keys = meta.epoch_keys || [];
-    if (sliderEl) {
-      sliderEl.min = "0";
-      sliderEl.max = String(Math.max(0, keys.length - 1));
-    }
+    if (sliderEl) { sliderEl.min = "0"; sliderEl.max = String(Math.max(0, keys.length - 1)); }
     setActive(true);
     await showEpochIndex(Math.max(0, keys.length - 1));
     const tLabel = document.getElementById("timeLabel");
     if (tLabel) tLabel.textContent = (keys[uiState.epochIdx] || "E0000") + " · " + C.scrub.formatYears(meta.latest_years);
     V.setStatus("Cosmogenesis 読込済: <strong>" + V.esc(meta.label || meta.world_id) + "</strong>（保存則違反 0件）", false);
-    // Warm epoch cache softly for 60fps mobile long-press scrub
     for (let i = keys.length - 2; i >= 0; i -= 1) {
       if (!uiState.active || uiState.meta !== meta) break;
       try { await fetchEpoch(keys[i]); } catch (_e) { break; }

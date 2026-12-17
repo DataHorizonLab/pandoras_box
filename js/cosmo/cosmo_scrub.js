@@ -1,6 +1,6 @@
 "use strict";
 
-// Long-Press Time Scrub ("その頃、ここは") + Tap-to-Inspect Strata & Extant Traces (zero lore fabrication).
+// Long-Press Time Scrub ("その頃、ここは") + 2-Finger Pinch Zoom + Tap-to-Inspect Strata & Extant Traces.
 (function (global) {
   const C = (global.CosmoViewer = global.CosmoViewer || {});
   const V = global.AgentpiaViewer;
@@ -67,20 +67,25 @@
       '<div class="cosmo-sec"><strong>現存生物</strong><div>' + bioHtml + "</div></div>" +
       '<div class="cosmo-sec"><strong>地層スタック（上→下）</strong>' + strataHtml + "</div>" +
       '<div class="cosmo-sec"><strong>現存する Trace（integrity &gt; 0）</strong>' + traceHtml + "</div>" +
-      '<div class="cosmo-hint">💡 任意の土地を長押しして左右スライドすると「その頃、ここは」を遡れます（エポック ' +
+      '<div class="cosmo-hint">💡 任意の土地を長押し＋左右スライドで「その頃、ここは」を遡れます（' +
       V.esc(epoch.epoch_key) + "）</div>";
     const closeBtn = panelEl.querySelector("#cosmoCloseCard");
     if (closeBtn) closeBtn.addEventListener("click", () => { panelEl.hidden = true; });
   }
 
   function bindCanvasInteractions(canvas, controller) {
+    const pointers = new Map();
     let pressTimer = null;
-    let pointerDown = false;
+    let primaryId = null;
     let startX = 0;
     let startY = 0;
+    let movedFar = false;
     let baseEpochIdx = 0;
     let scrubGen = 0;
     let hitReg = null;
+    let pinchDist = 0;
+    let pinchMidX = 0;
+    let pinchMidY = 0;
 
     function cancelTimer() {
       if (pressTimer) {
@@ -89,20 +94,45 @@
       }
     }
 
+    function pinchMetrics() {
+      const pts = Array.from(pointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        dist: Math.max(10, Math.hypot(dx, dy)),
+        mx: (pts[0].x + pts[1].x) * 0.5,
+        my: (pts[0].y + pts[1].y) * 0.5,
+      };
+    }
+
     canvas.addEventListener("pointerdown", ev => {
       if (ev.button !== 0 && ev.pointerType === "mouse") return;
+      try { canvas.setPointerCapture(ev.pointerId); } catch (_e) { /* synthetic pointer */ }
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pointers.size >= 2) {
+        cancelTimer();
+        movedFar = true;
+        if (controller.isScrubbing()) {
+          scrubGen += 1;
+          controller.endScrub(baseEpochIdx, scrubGen);
+        }
+        const m = pinchMetrics();
+        pinchDist = m.dist;
+        pinchMidX = m.mx;
+        pinchMidY = m.my;
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
-      const sx = ev.clientX - rect.left;
-      const sy = ev.clientY - rect.top;
-      pointerDown = true;
+      primaryId = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
-      hitReg = controller.hitTest(sx, sy);
+      movedFar = false;
+      hitReg = controller.hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
       baseEpochIdx = controller.getEpochIndex();
       cancelTimer();
       if (hitReg) {
         pressTimer = setTimeout(() => {
-          if (!pointerDown) return;
+          if (pointers.size !== 1 || primaryId !== ev.pointerId) return;
           scrubGen += 1;
           controller.beginScrub(hitReg, scrubGen);
         }, 340);
@@ -110,11 +140,25 @@
     });
 
     canvas.addEventListener("pointermove", ev => {
-      if (!pointerDown) return;
+      if (!pointers.has(ev.pointerId)) return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pointers.size >= 2) {
+        const m = pinchMetrics();
+        if (pinchDist > 0) {
+          const factor = Math.max(0.82, Math.min(1.22, m.dist / pinchDist));
+          controller.zoomAt(factor, m.mx - pinchMidX, m.my - pinchMidY);
+        }
+        pinchDist = m.dist;
+        pinchMidX = m.mx;
+        pinchMidY = m.my;
+        return;
+      }
+      if (ev.pointerId !== primaryId) return;
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (!controller.isScrubbing()) {
         if (Math.hypot(dx, dy) > 10) {
+          movedFar = true;
           cancelTimer();
           controller.panBy(dx, dy);
           startX = ev.clientX;
@@ -131,25 +175,36 @@
     });
 
     function endPointer(ev) {
-      if (!pointerDown) return;
-      pointerDown = false;
+      if (!pointers.has(ev.pointerId)) return;
+      pointers.delete(ev.pointerId);
       cancelTimer();
+      if (pointers.size === 1) {
+        const [remId, pt] = pointers.entries().next().value;
+        primaryId = remId;
+        startX = pt.x;
+        startY = pt.y;
+        pinchDist = 0;
+        return;
+      }
+      if (pointers.size > 1) return;
+      pinchDist = 0;
       if (controller.isScrubbing()) {
         scrubGen += 1;
         controller.endScrub(baseEpochIdx, scrubGen);
         return;
       }
       const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (dist <= 10 && hitReg) {
+      if (!movedFar && dist <= 10 && hitReg) {
         controller.selectRegion(hitReg);
       }
+      primaryId = null;
     }
 
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
     canvas.addEventListener("wheel", ev => {
       ev.preventDefault();
-      controller.zoomBy(ev.deltaY < 0 ? 1.12 : 0.89);
+      controller.zoomAt(ev.deltaY < 0 ? 1.12 : 0.89, 0, 0);
     }, { passive: false });
   }
 
