@@ -69,6 +69,12 @@
   padding: 2px 8px;
   white-space: nowrap;
 }
+.cosmo-sep {
+  color: rgba(148, 163, 184, 0.35);
+  font-size: 11px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
 .cosmo-zoom-pad {
   position: absolute;
   right: 10px;
@@ -176,7 +182,11 @@
 }
 .cosmo-hint { margin-top: 8px; color: #fcd34d; font-size: 11px; }
 
-.immersive-world.shell-compact .cosmo-hud,
+.immersive-world.shell-compact .cosmo-hud {
+  top: 6px;
+  left: 52px;
+  right: 8px;
+}
 .immersive-world.shell-compact .cosmo-chronicle { display: none; }
 
 @media (max-width: 650px) {
