@@ -36,6 +36,7 @@
       "js/cosmo/cosmo_water_accents.js",
       "js/cosmo/cosmo_scene3d.js",
       "js/cosmo/cosmo_hud.js",
+      "js/cosmo/cosmo_magi_panel.js",
       "js/cosmo/cosmo_scrub.js",
     ];
     for (const f of files) await loadScript(f);
@@ -81,6 +82,14 @@
       onReset: resetCamera,
       onSlide: idx => showEpochIndex(idx),
       onTogglePlay: togglePlay,
+      onToggleMagi: () => {
+        if (!hudEls || !C.magiPanel) return;
+        const wasOpen = !hudEls.cardEl.hidden && hudEls.cardEl.dataset.kind === "magi";
+        if (wasOpen) { hudEls.cardEl.hidden = true; return; }
+        hudEls.cardEl.dataset.kind = "magi";
+        hudEls.cardEl.hidden = false;
+        C.magiPanel.renderMagiPanel(hudEls.cardEl, uiState.meta, currentEpoch());
+      },
     });
     if (global.THREE && C.scene3d) {
       try { scene3d = new C.scene3d.CosmoScene3D(global.THREE, hudEls.canvasEl); }
@@ -118,6 +127,7 @@
       },
       selectRegion: reg => {
         uiState.selectedRegion = reg;
+        hudEls.cardEl.dataset.kind = "region";
         C.scrub.renderRegionInspector(hudEls.cardEl, reg, uiState.meta, currentEpoch());
         redraw();
       },
@@ -152,6 +162,9 @@
     if (scene3d) scene3d.syncWorld(ep, uiState.meta, uiState);
     else uiState.lastTransform = C.renderer.renderFrame(hudEls.canvasEl, ep, uiState.meta, uiState);
     C.hud.updateHudTelemetry(hudEls, ep, uiState.meta, uiState);
+    if (!hudEls.cardEl.hidden && hudEls.cardEl.dataset.kind === "magi" && C.magiPanel) {
+      C.magiPanel.renderMagiPanel(hudEls.cardEl, uiState.meta, ep);
+    }
   }
 
   async function showEpochIndex(idx, expectedGen) {

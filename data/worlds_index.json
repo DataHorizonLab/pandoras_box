@@ -4,12 +4,12 @@
     "worlds":  [
                    {
                        "world_id":  "cosmogenesis_gemma_magi",
-                       "world_name":  "Gemma 4 MAGI 宇宙（3体合議・実GPU推論）",
+                       "world_name":  "Gemma 4 MAGI 宇宙（1800万年・3体合議・実GPU推論）",
                        "format":  "cosmo_split_v1",
                        "twin_group":  null,
-                       "latest_tick":  24,
-                       "latest_years":  0.0027397260273972594,
-                       "region_count":  25,
+                       "latest_tick":  36,
+                       "latest_years":  18000000.0,
+                       "region_count":  26,
                        "lineage_count":  3,
                        "meta_rel":  "data/cosmogenesis_gemma_magi/meta.json",
                        "epochs_dir_rel":  "data/cosmogenesis_gemma_magi/epochs"

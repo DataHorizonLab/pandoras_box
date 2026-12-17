@@ -27,6 +27,8 @@
       '    <button type="button" class="cosmo-btn" data-lens="chemistry">化学</button>' +
       '    <button type="button" class="cosmo-btn" data-lens="life">生命・系統</button>' +
       '    <button type="button" class="cosmo-btn" data-lens="space">空間変遷</button>' +
+      '    <span class="cosmo-sep">|</span>' +
+      '    <button type="button" class="cosmo-btn" id="cosmoMagiBtn">🏛 合議</button>' +
       "  </div>" +
       '  <div class="cosmo-bar" id="cosmoViewBar">' +
       '    <button type="button" class="cosmo-btn active" data-cam="diorama">立体</button>' +
@@ -90,6 +92,7 @@
     stageEl.querySelector("#cosmoZoomFit").addEventListener("click", callbacks.onReset);
     stageEl.querySelector("#cosmoSlider").addEventListener("input", ev => callbacks.onSlide(Number(ev.target.value)));
     stageEl.querySelector("#cosmoPlayBtn").addEventListener("click", callbacks.onTogglePlay);
+    stageEl.querySelector("#cosmoMagiBtn").addEventListener("click", () => callbacks.onToggleMagi && callbacks.onToggleMagi());
 
     return {
       stageEl,
