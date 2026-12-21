@@ -28,7 +28,7 @@
       '    <button type="button" class="cosmo-btn" data-lens="life">生命・系統</button>' +
       '    <button type="button" class="cosmo-btn" data-lens="space">空間変遷</button>' +
       '    <span class="cosmo-sep">|</span>' +
-      '    <button type="button" class="cosmo-btn" id="cosmoMagiBtn">🏛 合議</button>' +
+      '    <button type="button" class="cosmo-btn" id="cosmoMagiBtn">🫖 円卓</button>' +
       "  </div>" +
       '  <div class="cosmo-bar" id="cosmoViewBar">' +
       '    <button type="button" class="cosmo-btn active" data-cam="diorama">立体</button>' +

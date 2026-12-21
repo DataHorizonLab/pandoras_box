@@ -1,9 +1,61 @@
 "use strict";
 
-// Cosmogenesis MAGI World Council Deliberation Panel (zero fabricated lore: renders actual Gemma logs).
+// Cosmogenesis Roundtable Deliberation Panel (zero fabricated lore: renders actual Gemma logs).
 (function (global) {
   const C = (global.CosmoViewer = global.CosmoViewer || {});
   const V = global.AgentpiaViewer;
+
+  const MEMBERS = new Map([
+    ["melchior", "メルキオール"],
+    ["balthasar", "バルタザール"],
+    ["casper", "カスパー"]
+  ]);
+  const ACTIONS = new Map([
+    ["expand", "空間拡張"],
+    ["rift", "地殻裂開"],
+    ["contract", "収縮"],
+    ["convert", "弾性変換"],
+    ["geology", "弾性変換"],
+    ["boundary", "境界入力"],
+    ["evolve_law", "法則進化"],
+    ["emission", "光源変容"],
+    ["evolve_light_source", "光源変容"],
+    ["define_time_concept", "時間定義"],
+    ["bifurcate_multiverse", "分岐"],
+    ["observe", "静観"],
+    ["none", "静観"]
+  ]);
+  const REJECTIONS = new Map([
+    ["spatial conditions unmet", "空間条件未達"],
+    ["no majority", "過半数未達（膠着）"],
+    ["phase conditions unmet", "相転移条件未達"],
+    ["insufficient elastic energy", "弾性エネルギー不足"],
+    ["no incident radiation", "入射放射なし"],
+    ["no valid proposals", "有効提案なし"],
+    ["proposal rejected", "提案却下"]
+  ]);
+
+  function actionText(action) {
+    const kind = typeof action === "string" ? action : action.kind || action.type || "?";
+    return ACTIONS.get(kind) || kind;
+  }
+
+  function statementText(entry) {
+    if (!entry || !entry.summary) return "—";
+    const actions = entry.proposal ? entry.proposal.actions : entry.actions;
+    const kinds = (actions || []).map(actionText).join(", ");
+    return V.esc(entry.summary.slice(0, 48) + (kinds ? " [" + kinds + "]" : ""));
+  }
+
+  function dialogueHtml(dl) {
+    if (!dl.dialogue_triggered || !dl.initial_statements) return "";
+    const finals = dl.statements || {};
+    const lines = Object.entries(dl.initial_statements).map(([id, initial]) =>
+      '<div class="cosmo-sub">' + V.esc(id) + " · " + statementText(initial) +
+      " → " + statementText(finals[id]) + "</div>"
+    );
+    return '<div class="cosmo-sub">初期発言 → 対話後</div>' + lines.join("");
+  }
 
   function renderMagiPanel(panelEl, meta, epoch) {
     if (!panelEl) return;
@@ -29,29 +81,35 @@
 
     if (!hist.length) {
       panelEl.innerHTML =
-        '<div class="cosmo-card-head"><strong>🏛 世界合議（MAGI）</strong>' +
+        '<div class="cosmo-card-head"><strong>🫖 円卓の茶会</strong>' +
         '<button type="button" class="cosmo-close" id="cosmoCloseMagi">×</button></div>' +
         mvHtml +
-        '<div class="cosmo-sub">このワールドは純物理モード（WorldMind なし）で生成されています。「Gemma 4 MAGI 宇宙」を選ぶと合議ログを閲覧できます。</div>';
+        '<div class="cosmo-sub">このワールドは純物理モード（WorldMind なし）で生成されています。「円卓の茶会 宇宙」を選ぶと合議ログを閲覧できます。</div>';
     } else {
       const purpose = (latest && latest.purpose) || wm.current_purpose || "（未形成）";
       const rows = visible.slice(-5).reverse().map(h => {
         const dl = h.deliberation_log || {};
-        const acts = (h.action || []).map(a => a.kind || a.type || "?").join(", ") || "none";
+        const acts = (h.action || []).map(actionText).join(", ") || ACTIONS.get("none");
         const resLbl = dl.result === "unanimous" ? "全会一致" : dl.result === "majority" ? "多数決" : dl.result || "-";
         const aspTxt = dl.before !== undefined && dl.after !== undefined ? dl.before + "→" + dl.after + "体" : "";
+        const members = Array.isArray(dl.members) ? dl.members : [];
         const votesHtml = Object.entries(dl.votes || {}).map(([aid, v]) => {
+          const member = members.find(m => m && m.id === aid);
+          const name = member && member.label ? `${aid} (${MEMBERS.get(member.label) || member.label})` : aid;
           const sum = (v && v.summary) || "";
           const vt = (v && v.vote) || "?";
-          return '<div class="cosmo-sub">· <strong>' + V.esc(aid) + "</strong> (→" + V.esc(vt) + "): " + V.esc(sum) + "</div>";
+          return '<div class="cosmo-sub">· <strong>' + V.esc(name) + "</strong> (→" + V.esc(vt) + "): " + V.esc(sum) + "</div>";
         }).join("");
-        const rejHtml = h.rejection ? '<div class="cosmo-sub" style="color:#fca5a5;">拒否: ' + V.esc(h.rejection) + "</div>" : "";
+        const rejection = REJECTIONS.get(h.rejection) || h.rejection;
+        const rejHtml = rejection
+          ? '<div class="cosmo-sub" style="color:#fca5a5;">拒否: ' + V.esc(rejection) + "</div>"
+          : "";
         return (
           '<div class="cosmo-sec"><strong>T' + V.esc(h.tick) + "</strong> · " + V.esc(resLbl) +
           (aspTxt ? " · " + V.esc(aspTxt) : "") +
           ' <span class="cosmo-pill">' + V.esc(acts) + "</span>" +
           (h.purpose ? '<div class="cosmo-row">目的: ' + V.esc(h.purpose) + "</div>" : "") +
-          votesHtml + rejHtml + "</div>"
+          dialogueHtml(dl) + votesHtml + rejHtml + "</div>"
         );
       }).join("");
 
@@ -65,7 +123,7 @@
         : "";
 
       panelEl.innerHTML =
-        '<div class="cosmo-card-head"><strong>🏛 世界合議（MAGI）</strong>' +
+        '<div class="cosmo-card-head"><strong>🫖 円卓の茶会</strong>' +
         '<button type="button" class="cosmo-close" id="cosmoCloseMagi">×</button></div>' +
         mvHtml +
         '<div class="cosmo-row" style="color:#fde68a;">現在の自己目的: ' + V.esc(purpose) + "</div>" +
