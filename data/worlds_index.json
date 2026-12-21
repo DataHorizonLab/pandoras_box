@@ -3,6 +3,18 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
+                       "world_id":  "cosmogenesis_blank_gemma",
+                       "world_name":  "白紙創世・Gemma 4 MAGI 宇宙（無バイアス・実GPU）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  12,
+                       "latest_years":  0.0013698630136986304,
+                       "region_count":  6,
+                       "lineage_count":  0,
+                       "meta_rel":  "data/cosmogenesis_blank_gemma/meta.json",
+                       "epochs_dir_rel":  "data/cosmogenesis_blank_gemma/epochs"
+                   },
+                   {
                        "world_id":  "genesis_continent",
                        "world_name":  "genesis_continent",
                        "latest_year":  2020,
