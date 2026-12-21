@@ -4,11 +4,11 @@
     "worlds":  [
                    {
                        "world_id":  "cosmogenesis_e4b_genesis",
-                       "world_name":  "白紙創世・Gemma 4 E4B MAGI 宇宙（毎ステップ合議・40歩）",
+                       "world_name":  "白紙創世・Gemma 4 E4B MAGI 宇宙（毎ステップ合議・100歩）",
                        "format":  "cosmo_split_v1",
                        "twin_group":  null,
-                       "latest_tick":  40,
-                       "latest_years":  0.0045662100456620967,
+                       "latest_tick":  100,
+                       "latest_years":  0.011415525114155264,
                        "region_count":  2,
                        "lineage_count":  0,
                        "meta_rel":  "data/cosmogenesis_e4b_genesis/meta.json",
