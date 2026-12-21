@@ -3,6 +3,18 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
+                       "world_id":  "roundtable_teaparty_10k",
+                       "world_name":  "円卓の茶会・1万歩宇宙（現在 T500 / 進行中）",
+                       "format":  "cosmo_split_v1",
+                       "twin_group":  null,
+                       "latest_tick":  500,
+                       "latest_years":  0.05707762557077576,
+                       "region_count":  1,
+                       "lineage_count":  0,
+                       "meta_rel":  "data/roundtable_teaparty_10k/meta.json",
+                       "epochs_dir_rel":  "data/roundtable_teaparty_10k/epochs"
+                   },
+                   {
                        "world_id":  "cosmogenesis_e4b_genesis",
                        "world_name":  "白紙創世・Gemma 4 E4B MAGI 宇宙（毎ステップ合議・300歩）",
                        "format":  "cosmo_split_v1",
