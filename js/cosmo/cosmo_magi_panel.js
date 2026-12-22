@@ -25,6 +25,11 @@
     ["observe", "静観"],
     ["none", "静観"]
   ]);
+  const RESULTS = new Map([
+    ["unanimous", "全会一致"],
+    ["majority", "多数決"],
+    ["merlin_synthesis", "⚖ マーリン総括"]
+  ]);
   const REJECTIONS = new Map([
     ["spatial conditions unmet", "空間条件未達"],
     ["no majority", "過半数未達（膠着）"],
@@ -48,7 +53,12 @@
   }
 
   function dialogueHtml(dl) {
-    if (!dl.dialogue_triggered || !dl.initial_statements) return "";
+    if (!dl.dialogue_triggered || !dl.initial_statements) {
+      if (!dl.merlin) return "";
+      return Object.entries(dl.statements || {}).map(([id, entry]) =>
+        '<div class="cosmo-sub">' + V.esc(id) + " · " + statementText(entry) + "</div>"
+      ).join("");
+    }
     const finals = dl.statements || {};
     const lines = Object.entries(dl.initial_statements).map(([id, initial]) =>
       '<div class="cosmo-sub">' + V.esc(id) + " · " + statementText(initial) +
@@ -57,12 +67,24 @@
     return '<div class="cosmo-sub">初期発言 → 対話後</div>' + lines.join("");
   }
 
+  function merlinHtml(entry) {
+    if (!entry || entry.error || !(entry.summary || entry.proposal)) return "";
+    const summary = entry.summary || entry.proposal.purpose || "—";
+    return '<div class="cosmo-row"><strong class="cosmo-pill">🧙 マーリン総括</strong> ' +
+      statementText({ ...entry, summary }) + "</div>";
+  }
+
   function renderMagiPanel(panelEl, meta, epoch) {
     if (!panelEl) return;
     const wm = (meta && meta.world_mind) || null;
     const hist = (wm && wm.history) || [];
     const epTick = epoch ? Number(epoch.tick || 0) : 0;
     const visible = hist.filter(h => Number(h.tick || 0) <= epTick);
+    const decision = epoch && epoch.world_mind;
+    if (decision && decision.tick === epTick && decision.deliberation_log && decision.deliberation_log.merlin) {
+      if (visible.length && visible[visible.length - 1].tick === epTick) visible.pop();
+      visible.push(decision);
+    }
     const latest = visible.length ? visible[visible.length - 1] : null;
     const parentId = meta && meta.parent_world_id;
     const tc = (epoch && epoch.time_concept) || (meta && meta.time_concept) || null;
@@ -79,18 +101,18 @@
       ? '<div class="cosmo-row" style="color:#c4b5fd;">🌌 分岐宇宙（親: ' + V.esc(parentId) + " / T" + V.esc(meta.branch_tick || 0) + "）</div>"
       : "") + tcHtml + lsHtml;
 
-    if (!hist.length) {
+    if (!hist.length && !visible.length) {
       panelEl.innerHTML =
         '<div class="cosmo-card-head"><strong>🫖 円卓の茶会</strong>' +
         '<button type="button" class="cosmo-close" id="cosmoCloseMagi">×</button></div>' +
         mvHtml +
         '<div class="cosmo-sub">このワールドは純物理モード（WorldMind なし）で生成されています。「円卓の茶会 宇宙」を選ぶと合議ログを閲覧できます。</div>';
     } else {
-      const purpose = (latest && latest.purpose) || wm.current_purpose || "（未形成）";
+      const purpose = (latest && latest.purpose) || (wm && wm.current_purpose) || "（未形成）";
       const rows = visible.slice(-5).reverse().map(h => {
         const dl = h.deliberation_log || {};
         const acts = (h.action || []).map(actionText).join(", ") || ACTIONS.get("none");
-        const resLbl = dl.result === "unanimous" ? "全会一致" : dl.result === "majority" ? "多数決" : dl.result || "-";
+        const resLbl = RESULTS.get(dl.result) || dl.result || "-";
         const aspTxt = dl.before !== undefined && dl.after !== undefined ? dl.before + "→" + dl.after + "体" : "";
         const members = Array.isArray(dl.members) ? dl.members : [];
         const votesHtml = Object.entries(dl.votes || {}).map(([aid, v]) => {
@@ -109,7 +131,7 @@
           (aspTxt ? " · " + V.esc(aspTxt) : "") +
           ' <span class="cosmo-pill">' + V.esc(acts) + "</span>" +
           (h.purpose ? '<div class="cosmo-row">目的: ' + V.esc(h.purpose) + "</div>" : "") +
-          dialogueHtml(dl) + votesHtml + rejHtml + "</div>"
+          dialogueHtml(dl) + votesHtml + merlinHtml(dl.merlin) + rejHtml + "</div>"
         );
       }).join("");
 
