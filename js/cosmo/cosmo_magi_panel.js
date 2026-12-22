@@ -11,6 +11,7 @@
     ["casper", "カスパー"]
   ]);
   const ACTIONS = new Map([
+    ["genesis", "初期状態確立"],
     ["expand", "空間拡張"],
     ["rift", "地殻裂開"],
     ["contract", "収縮"],
@@ -32,6 +33,8 @@
   ]);
   const REJECTIONS = new Map([
     ["spatial conditions unmet", "空間条件未達"],
+    ["no valid synthesis", "総括不成立"],
+    ["genesis already established", "初期状態確立済み"],
     ["no majority", "過半数未達（膠着）"],
     ["phase conditions unmet", "相転移条件未達"],
     ["insufficient elastic energy", "弾性エネルギー不足"],
@@ -64,7 +67,8 @@
       '<div class="cosmo-sub">' + V.esc(id) + " · " + statementText(initial) +
       " → " + statementText(finals[id]) + "</div>"
     );
-    return '<div class="cosmo-sub">初期発言 → 対話後</div>' + lines.join("");
+    const title = dl.merlin && lines.length === 3 ? "三賢者の議論（初期発言 → 対話後）" : "初期発言 → 対話後";
+    return '<div class="cosmo-sub">' + title + "</div>" + lines.join("");
   }
 
   function merlinHtml(entry) {

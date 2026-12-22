@@ -51,3 +51,19 @@ const decision = {
 };
 window.CosmoViewer.magiPanel.renderMagiPanel(panel, {}, { tick: 42, world_mind: decision });
 assert.ok(panel.innerHTML.includes("当時の総括 [地殻裂開]"));
+
+const trio = { A1: { summary: "甲" }, A2: { summary: "乙" }, A3: { summary: "丙" } };
+for (const votes of [{}, undefined]) {
+  const html = render({
+    dialogue_triggered: true,
+    initial_statements: trio,
+    statements: { ...trio, A2: { summary: "再考" } },
+    votes,
+    merlin: { summary: "裁定", actions: ["genesis"] }
+  });
+  assert.ok(html.includes("三賢者の議論（初期発言 → 対話後）"));
+  assert.ok(html.includes("乙 → 再考"));
+  assert.ok(html.indexOf("🧙 マーリン総括") > html.indexOf("再考"));
+  assert.ok(html.includes("裁定 [初期状態確立]"));
+  assert.ok(!html.includes("undefined"));
+}
