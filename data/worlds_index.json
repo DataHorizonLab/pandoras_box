@@ -4,11 +4,11 @@
     "worlds":  [
                    {
                        "world_id":  "roundtable_merlin_10k",
-                       "world_name":  "円卓の茶会・マーリン総括 1万歩宇宙（現在 T100 / 進行中）",
+                       "world_name":  "円卓の茶会・マーリン総括 1万歩宇宙（現在 T1000 / 進行中）",
                        "format":  "cosmo_split_v1",
                        "twin_group":  null,
-                       "latest_tick":  100,
-                       "latest_years":  0.011415525114155264,
+                       "latest_tick":  1000,
+                       "latest_years":  0.11415525114155375,
                        "region_count":  1,
                        "lineage_count":  0,
                        "meta_rel":  "data/roundtable_merlin_10k/meta.json",
