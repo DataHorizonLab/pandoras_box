@@ -4,11 +4,11 @@
     "worlds":  [
                    {
                        "world_id":  "roundtable_teaparty_10k",
-                       "world_name":  "円卓の茶会・1万歩宇宙（現在 T1000 / 進行中）",
+                       "world_name":  "円卓の茶会・1万歩宇宙（現在 T2000 / 進行中）",
                        "format":  "cosmo_split_v1",
                        "twin_group":  null,
-                       "latest_tick":  1000,
-                       "latest_years":  0.11415525114155375,
+                       "latest_tick":  2000,
+                       "latest_years":  0.22831050228311039,
                        "region_count":  1,
                        "lineage_count":  0,
                        "meta_rel":  "data/roundtable_teaparty_10k/meta.json",
