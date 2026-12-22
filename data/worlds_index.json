@@ -3,16 +3,16 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
-                       "world_id":  "roundtable_teaparty_10k",
-                       "world_name":  "円卓の茶会・1万歩宇宙（現在 T2000 / 進行中）",
+                       "world_id":  "roundtable_merlin_10k",
+                       "world_name":  "円卓の茶会・マーリン総括 1万歩宇宙（現在 T100 / 進行中）",
                        "format":  "cosmo_split_v1",
                        "twin_group":  null,
-                       "latest_tick":  2000,
-                       "latest_years":  0.22831050228311039,
+                       "latest_tick":  100,
+                       "latest_years":  0.011415525114155264,
                        "region_count":  1,
                        "lineage_count":  0,
-                       "meta_rel":  "data/roundtable_teaparty_10k/meta.json",
-                       "epochs_dir_rel":  "data/roundtable_teaparty_10k/epochs"
+                       "meta_rel":  "data/roundtable_merlin_10k/meta.json",
+                       "epochs_dir_rel":  "data/roundtable_merlin_10k/epochs"
                    },
                    {
                        "world_id":  "cosmogenesis_e4b_genesis",
