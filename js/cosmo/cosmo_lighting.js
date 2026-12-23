@@ -47,11 +47,11 @@
       if (!sources.length) {
         // Starless abyssal geothermal world (visible ambient bounce so terrain/water remain clear)
         return {
-          bg: 0x091324, fog: 0x0b1629, fogD: 0.000038,
-          sunRgb: [0.56, 0.74, 0.96], sunHex: null, sunInt: 1.25, sunPos: [0.55, 1.15, 0.55],
-          rimRgb: [1.0, 0.64, 0.34], rimHex: null, rimInt: 1.05, rimPos: [-0.8, 0.45, -0.7],
-          hemiSky: 0x466699, hemiGnd: 0x35251c, hemiInt: 0.92, ambInt: 0.38,
-          waterSun: [0.64, 0.80, 0.98],
+          bg: 0x0b172b, fog: 0x0d1b32, fogD: 0.000016,
+          sunRgb: [0.68, 0.84, 1.0], sunHex: null, sunInt: 1.65, sunPos: [0.65, 1.25, 0.65],
+          rimRgb: [1.0, 0.72, 0.42], rimHex: null, rimInt: 1.25, rimPos: [-0.8, 0.55, -0.7],
+          hemiSky: 0x6288bf, hemiGnd: 0x453226, hemiInt: 1.10, ambInt: 0.48,
+          waterSun: [0.72, 0.88, 1.0],
         };
       }
       const s0 = sources[0];

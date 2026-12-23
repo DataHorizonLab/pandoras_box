@@ -188,6 +188,8 @@
 
     const step = span / (N - 1);
     const heightScale = span / 1450;
+    let sumY = 0;
+    let cntY = 0;
     for (let gz = 0; gz < N; gz += 1) {
       const wz = z0World + gz * step;
       const row = gz * N;
@@ -205,6 +207,7 @@
         density[idx] = w0 + coastNoise(wx, wz) * Math.min(1, w0 * 2.0);
         elev[idx] = (visEl * 1.15 + microRelief - visWd * 4.2) * heightScale;
         water[idx] = visWd;
+        if (density[idx] >= 0.31) { sumY += elev[idx]; cntY += 1; }
         bio[idx] *= invW;
         crust[idx] *= invW;
         rBuf[idx] *= invW;
@@ -236,8 +239,9 @@
       };
     }
 
+    const midY = cntY ? sumY / cntY : 0;
     return {
-      N, span, cx, cz, x0World, z0World, step, heightScale, seaLevel,
+      N, span, cx, cz, midY, x0World, z0World, step, heightScale, seaLevel,
       thresh: 0.31, regions, density, elev, water, bio, crust,
       rBuf, gBuf, bBuf, nearestIdx, sampleAt, strataBandColor,
     };

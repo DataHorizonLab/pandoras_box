@@ -40,7 +40,8 @@
       "js/cosmo/cosmo_magi_panel.js",
       "js/cosmo/cosmo_scrub.js",
     ];
-    for (const f of files) await loadScript(f);
+    const ver = "?v=20261223a";
+    for (const f of files) await loadScript(f + ver);
     if (!global.THREE) {
       try {
         global.THREE = await import(new URL("vendor/three.module.min.js", document.baseURI).href);

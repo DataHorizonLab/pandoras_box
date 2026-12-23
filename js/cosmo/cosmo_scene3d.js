@@ -193,7 +193,8 @@
       const dist = (sp * preset.distMul * aspectBoost) / Math.max(0.4, this.cam.zoom);
       const tx = (this.field ? this.field.cx : 0) + this.cam.panX;
       const tz = (this.field ? this.field.cz : 0) + this.cam.panZ;
-      const ty = this.camMode === "section" ? -18 * (this.field ? this.field.heightScale : 1) : 0;
+      const baseY = this.field && Number.isFinite(this.field.midY) ? this.field.midY : 0;
+      const ty = baseY + (this.camMode === "section" ? -18 * (this.field ? this.field.heightScale : 1) : 0);
       const cp = Math.cos(this.cam.pitch);
       const spPitch = Math.sin(this.cam.pitch);
       this.camera.position.set(tx + dist * cp * Math.sin(this.cam.yaw), ty + dist * spPitch, tz + dist * cp * Math.cos(this.cam.yaw));
