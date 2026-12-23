@@ -24,6 +24,18 @@
     return [r + m, g + m, b + m];
   }
 
+  function visualDepth(wd) {
+    const v = Math.max(0, Number(wd || 0));
+    if (v <= 8) return v;
+    return Math.min(34, 8 + Math.log1p(v - 8) * 2.4);
+  }
+
+  function visualElev(relElev) {
+    const a = Math.abs(relElev);
+    if (a <= 260) return relElev;
+    return Math.sign(relElev) * Math.min(480, 260 + Math.log1p(a - 260) * 32);
+  }
+
   function lensRgb01(reg, lens, meta, seaLevel) {
     if (lens === "surface") {
       const elev = Number(reg.elevation_m || 0);
@@ -188,9 +200,11 @@
         const eNorm = elev[idx] * invW;
         const wdNorm = water[idx] * invW;
         const microRelief = (Math.sin(wx * 0.018 + wz * 0.013) * Math.cos(wz * 0.016 - wx * 0.011)) * 4.5;
+        const visWd = visualDepth(wdNorm);
+        const visEl = visualElev(eNorm - seaLevel);
         density[idx] = w0 + coastNoise(wx, wz) * Math.min(1, w0 * 2.0);
-        elev[idx] = ((eNorm - seaLevel) * 1.15 + microRelief - wdNorm * 4.2) * heightScale;
-        water[idx] = wdNorm;
+        elev[idx] = (visEl * 1.15 + microRelief - visWd * 4.2) * heightScale;
+        water[idx] = visWd;
         bio[idx] *= invW;
         crust[idx] *= invW;
         rBuf[idx] *= invW;

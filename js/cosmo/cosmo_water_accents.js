@@ -18,7 +18,7 @@
       const wx = x0World + gx * step;
       const wz = z0World + gz * step;
       const wd = water[idx];
-      const wy = elev[idx] + Math.max(0.8, wd * 3.8 * field.heightScale);
+      const wy = elev[idx] + Math.max(0.8, Math.min(34, wd) * 3.8 * field.heightScale);
       const vIdx = pos.length / 3;
       pos.push(wx, wy, wz);
       depths.push(wd);
@@ -89,15 +89,16 @@
       const spots = [];
       for (const reg of regions) {
         const bio = Number(reg.biomass_total || 0);
-        if (bio <= 0.35 || Number(reg.water_depth_m || 0) >= 1.5) continue;
-        const count = Math.min(6, Math.max(1, Math.round(bio * 1.6)));
+        if (bio <= 0.02) continue;
+        const aquatic = Number(reg.water_depth_m || 0) >= 1.5;
+        const count = Math.min(6, Math.max(1, Math.round(bio * 2.2)));
         const rad = Math.sqrt(Math.max(1000, Number(reg.area_m2 || 100000)) / 2.6) * 0.65;
-        let hue = 128;
+        let hue = aquatic ? 175 : 128;
         const pops = Object.entries(reg.populations || {});
-        if (lens === "life" && pops.length) {
+        if (pops.length) {
           pops.sort((a, b) => b[1] - a[1]);
           const ln = (meta.lineages || {})[pops[0][0]];
-          if (ln && ln.traits) hue = Number(ln.traits.pigment_hue || 145);
+          if (ln && ln.traits) hue = Number(ln.traits.pigment_hue || hue);
         }
         for (let k = 0; k < count; k += 1) {
           const ang = (k * 2.39996) + (reg.q * 0.7 + reg.r * 1.1);
@@ -106,7 +107,8 @@
           const wz = Number(reg.cy) + Math.sin(ang) * dist;
           const smp = field.sampleAt(wx, wz);
           if (smp.density < field.thresh + 0.05) continue;
-          spots.push({ wx, wy: smp.y, wz, sc: (10 + Math.min(18, bio * 4.5)) * field.heightScale, hue });
+          const floatY = aquatic ? smp.y + Math.max(6, smp.waterDepth * 3.2 * field.heightScale) : smp.y;
+          spots.push({ wx, wy: floatY, wz, sc: (9 + Math.min(18, bio * 5.0)) * field.heightScale, hue, aquatic });
         }
       }
       if (spots.length) {

@@ -45,13 +45,13 @@
     const sources = epoch && Array.isArray(epoch.light_sources) ? epoch.light_sources : null;
     if (sources) {
       if (!sources.length) {
-        // Starless abyssal geothermal world
+        // Starless abyssal geothermal world (visible ambient bounce so terrain/water remain clear)
         return {
-          bg: 0x04070f, fog: 0x050914, fogD: 0.00005,
-          sunRgb: [0.32, 0.46, 0.72], sunHex: null, sunInt: 0.55, sunPos: [0.4, 1.1, 0.4],
-          rimRgb: [1.0, 0.55, 0.25], rimHex: null, rimInt: 0.95, rimPos: [-0.8, 0.35, -0.7],
-          hemiSky: 0x1e2c48, hemiGnd: 0x241612, hemiInt: 0.62, ambInt: 0.22,
-          waterSun: [0.45, 0.58, 0.85],
+          bg: 0x091324, fog: 0x0b1629, fogD: 0.000038,
+          sunRgb: [0.56, 0.74, 0.96], sunHex: null, sunInt: 1.25, sunPos: [0.55, 1.15, 0.55],
+          rimRgb: [1.0, 0.64, 0.34], rimHex: null, rimInt: 1.05, rimPos: [-0.8, 0.45, -0.7],
+          hemiSky: 0x466699, hemiGnd: 0x35251c, hemiInt: 0.92, ambInt: 0.38,
+          waterSun: [0.64, 0.80, 0.98],
         };
       }
       const s0 = sources[0];
