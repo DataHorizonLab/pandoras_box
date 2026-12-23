@@ -37,7 +37,8 @@
       link.href = "styles/cosmo_view.css";
       document.head.appendChild(link);
     }
-    const ver = "?v=20261223c";
+    const ver = "?v=20261223d";
+    await loadScript("js/genesis/genesis_surface.js" + ver);
     await loadScript("js/genesis/genesis_scene3d.js" + ver);
     await loadScript("js/genesis/genesis_panel.js" + ver);
     if (!global.THREE) {
