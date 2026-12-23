@@ -3,6 +3,16 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
+                       "world_id":  "genesis_v2_mvp",
+                       "world_name":  "Plan 2 無からの創発 MVP（地球プリセット0・T30・4領域）",
+                       "format":  "genesis_v2",
+                       "latest_tick":  30,
+                       "region_count":  4,
+                       "lineage_count":  0,
+                       "meta_rel":  "data/genesis_v2_mvp/meta.json",
+                       "epochs_dir_rel":  "data/genesis_v2_mvp/epochs"
+                   },
+                   {
                        "world_id":  "roundtable_genesis_10k",
                        "world_name":  "円卓の茶会・無からの創発 v4（T200・104領域・87系統）",
                        "format":  "cosmo_split_v1",

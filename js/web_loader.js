@@ -102,6 +102,19 @@
     const metaUrl = worldMeta.meta_rel || ("data/" + wid + "/meta.json");
     V.setStatus("ワールド読込中: <code>" + V.esc(wid) + "</code>…", false);
     const meta = await fetchJson(metaUrl);
+    if (worldMeta.format === "genesis_v2" || meta.format === "genesis_v2") {
+      if (global.CosmoViewer && global.CosmoViewer.loader) global.CosmoViewer.loader.setActive(false);
+      activeWorldMeta = worldMeta;
+      V.state.bundle = { world_id: wid, format: "genesis_v2", timeline_keys: meta.epochs || [], latest_year: 0, latest_week: meta.latest_tick || 0 };
+      V.refreshWorldSelectorSelection();
+      if (global.GenesisViewer && global.GenesisViewer.loader) {
+        await global.GenesisViewer.loader.loadGenesisWorld(worldMeta, meta);
+      }
+      return;
+    }
+    if (global.GenesisViewer && global.GenesisViewer.loader) {
+      global.GenesisViewer.loader.setActive(false);
+    }
     if (worldMeta.format === "cosmo_split_v1" || meta.format === "cosmo_split_v1") {
       activeWorldMeta = worldMeta;
       V.state.bundle = { world_id: wid, format: "cosmo_split_v1", timeline_keys: meta.epoch_keys || [], latest_year: 0, latest_week: meta.latest_tick || 0 };
