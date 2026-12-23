@@ -3,6 +3,16 @@
     "format":  "web_split_v1",
     "worlds":  [
                    {
+                       "world_id":  "genesis_v2_10k",
+                       "world_name":  "Plan 2 無からの創発 10k（T100・8領域・0構造・進行中）",
+                       "format":  "genesis_v2",
+                       "latest_tick":  100,
+                       "region_count":  8,
+                       "lineage_count":  0,
+                       "meta_rel":  "data/genesis_v2_10k/meta.json",
+                       "epochs_dir_rel":  "data/genesis_v2_10k/epochs"
+                   },
+                   {
                        "world_id":  "genesis_v2_mvp",
                        "world_name":  "Plan 2 無からの創発 MVP（地球プリセット0・T30・4領域）",
                        "format":  "genesis_v2",
