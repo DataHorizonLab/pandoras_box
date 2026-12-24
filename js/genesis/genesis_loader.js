@@ -4,7 +4,8 @@
 (function (global) {
   const V = global.AgentpiaViewer;
   const G = (global.GenesisViewer = global.GenesisViewer || {});
-  let depsLoaded = false;
+  let dependencies;
+  let request = 0;
   let stageEls = null;
   let scene3d = null;
   let playTimer = null;
@@ -29,7 +30,6 @@
   }
 
   async function ensureDeps() {
-    if (depsLoaded) return;
     if (!document.getElementById("cosmoStyles")) {
       const link = document.createElement("link");
       link.id = "cosmoStyles";
@@ -37,14 +37,14 @@
       link.href = "styles/cosmo_view.css";
       document.head.appendChild(link);
     }
-    const ver = "?v=20261223d";
-    await loadScript("js/genesis/genesis_surface.js" + ver);
-    await loadScript("js/genesis/genesis_scene3d.js" + ver);
-    await loadScript("js/genesis/genesis_panel.js" + ver);
+    const scripts = ["genesis_surface.js", "genesis_scene3d.js", "genesis_panel.js",
+      "genesis_entities.js", "genesis_graph.js"];
+    for (const name of scripts) {
+      await loadScript("js/genesis/" + name + "?v=20261224c");
+    }
     if (!global.THREE) {
       global.THREE = await import(new URL("vendor/three.module.min.js", document.baseURI).href);
     }
-    depsLoaded = true;
   }
 
   function bindPointer(canvas) {
@@ -148,23 +148,53 @@
   }
 
   function currentEpoch() {
-    const keys = (ui.meta && ui.meta.epochs) || [];
-    return ui.cache.get(keys[ui.idx]) || null;
+    return ui.cache.get(ui.meta?.epochs?.[ui.idx]) || null;
   }
 
   async function fetchEpoch(key) {
     if (ui.cache.has(key)) return ui.cache.get(key);
+    const cache = ui.cache;
     const dir = (ui.worldMeta.epochs_dir_rel || ("data/" + ui.worldMeta.world_id + "/epochs")).replace(/\/+$/, "");
     const res = await fetch(dir + "/" + encodeURIComponent(key) + ".json", { cache: "no-cache" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const ep = await res.json();
-    ui.cache.set(key, ep);
+    cache.set(key, ep);
     return ep;
   }
+
+  function syncMenus(ep) {
+    if (!ui.active || !ep) return;
+    G.graph.sync(ep);
+    G.entities.sync(ep);
+  }
+
+  const slider = document.getElementById("timeSlider");
+  slider.addEventListener("input", ev => {
+    if (!ui.active) return;
+    ev.stopImmediatePropagation();
+    showIndex(Number(slider.value));
+  });
+  const loadBundle = V.loadBundle;
+  V.loadBundle = (bundle, source) => {
+    if (ui.active && bundle?.world_id) setActive(false);
+    return loadBundle(bundle, source);
+  };
+  const legacyTab = V.renderTabIfNeeded;
+  V.renderTabIfNeeded = (id, force) => {
+    if (ui.active && ["graphTab", "agentsTab", "worldMapTab"].includes(id)) {
+      syncMenus(currentEpoch());
+      return;
+    }
+    return legacyTab(id, force);
+  };
+  document.addEventListener("click", ev => {
+    if (ui.active && ev.target.closest('[data-drawer="info"]')) syncMenus(currentEpoch());
+  });
 
   function renderEpoch(ep) {
     if (!ep || !stageEls) return;
     const frame = ep.frame || {};
+    syncMenus(ep);
     scene3d.syncFrame(frame);
     const sites = (frame.sites || []).length;
     const edges = (frame.edges || []).length;
@@ -172,7 +202,8 @@
     const totals = frame.totals || {};
     const tc = frame.time_concept;
     const tcTxt = tc ? " · " + tc.name + " " + (ep.tick / tc.ticks_per_unit).toFixed(2) : "";
-    stageEls.sliderEl.value = String(ui.idx);
+    slider.value = stageEls.sliderEl.value = String(ui.idx);
+    document.getElementById("timeLabel").textContent = "Step " + ep.tick;
     stageEls.timeBadgeEl.textContent = "Step " + ep.tick + tcTxt;
     stageEls.statsEl.textContent =
       "領域 " + sites + " · 接続 " + edges + " · 構造 " + structs + " · 自由 " + (totals.free_j || 0) + "J";
@@ -186,10 +217,13 @@
   }
 
   async function showIndex(idx) {
-    const keys = (ui.meta && ui.meta.epochs) || [];
+    const keys = ui.meta?.epochs || [];
     if (!keys.length) return;
     const clamped = Math.max(0, Math.min(keys.length - 1, idx));
+    const cache = ui.cache;
+    const seq = ++request;
     const ep = await fetchEpoch(keys[clamped]);
+    if (!ui.active || cache !== ui.cache || seq !== request) return;
     ui.idx = clamped;
     renderEpoch(ep);
   }
@@ -203,41 +237,52 @@
     }
     if (stageEls) stageEls.playBtnEl.textContent = "Ⅱ";
     playTimer = setInterval(() => {
-      const n = ((ui.meta && ui.meta.epochs) || []).length;
+      const n = ui.meta?.epochs?.length;
       if (n) showIndex((ui.idx + 1) % n);
     }, 520);
   }
 
   function setActive(on) {
+    if (!on) {
+      G.graph?.reset();
+      G.entities?.reset();
+      ui.selectedHit = null;
+      ui.cache = new Map();
+      ui.meta = null;
+      if (stageEls) stageEls.cardEl.hidden = true;
+    }
     ui.active = Boolean(on);
     if (stageEls) stageEls.stageEl.hidden = !ui.active;
     if (scene3d) scene3d.setActive(ui.active);
     const mapTab = document.getElementById("worldMapTab");
-    if (mapTab) {
-      for (const child of mapTab.children) {
-        if ((!stageEls || child !== stageEls.stageEl) && !child.classList.contains("shell-panel")) {
-          child.style.display = ui.active ? "none" : "";
-        }
+    for (const child of mapTab.children) {
+      if (child !== stageEls?.stageEl && !child.classList.contains("shell-panel")) {
+        child.style.display = ui.active ? "none" : "";
       }
     }
     if (!ui.active && playTimer) togglePlay();
   }
 
   async function loadGenesisWorld(worldMeta, meta) {
-    await ensureDeps();
+    if (ui.active) setActive(false);
+    dependencies ??= ensureDeps().catch(error => {
+      dependencies = null;
+      throw error;
+    });
+    await dependencies;
+    if (V.state.bundle?.format !== "genesis_v2" || V.state.bundle.world_id !== worldMeta.world_id) return;
     ensureStageDom();
     ui.worldMeta = worldMeta;
     ui.meta = meta;
     ui.cache = new Map();
     const keys = meta.epochs || [];
-    stageEls.sliderEl.min = "0";
-    stageEls.sliderEl.max = String(Math.max(0, keys.length - 1));
+    V.worldView?.stop();
+    slider.max = stageEls.sliderEl.max = String(Math.max(0, keys.length - 1));
     setActive(true);
+    ui.idx = 0;
     if (keys.length) await showIndex(keys.length - 1);
-    else {
-      scene3d.syncFrame({ sites: [], edges: [], structures: [] });
-      stageEls.statsEl.textContent = "領域 0 · 無";
-    }
+    else renderEpoch({ tick: 0, frame: { sites: [], edges: [], structures: [] } });
+    if (!ui.active || ui.meta !== meta) return;
     V.setStatus("Plan 2 創世基盤 3D 読込済: <strong>" + V.esc(meta.label || meta.world_id) + "</strong>（地球プリセット 0）", false);
   }
 
