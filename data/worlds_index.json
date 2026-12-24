@@ -4,9 +4,9 @@
     "worlds":  [
                    {
                        "world_id":  "genesis_v2_10k_v2",
-                       "world_name":  "Plan 2 無からの創発 v2 10k（T425・39領域・0構造・進行中）",
+                       "world_name":  "Plan 2 無からの創発 v2 10k（T525・39領域・0構造・進行中）",
                        "format":  "genesis_v2",
-                       "latest_tick":  425,
+                       "latest_tick":  525,
                        "region_count":  39,
                        "lineage_count":  0,
                        "meta_rel":  "data/genesis_v2_10k_v2/meta.json",
