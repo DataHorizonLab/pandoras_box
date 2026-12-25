@@ -1,0 +1,68 @@
+.ga-grid,
+.ga-strip {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.ga-wide { grid-column: 1 / -1; }
+.ga-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
+.ga-strip strong { display: block; font-size: 1.45rem; color: var(--accent-2); }
+.ga-card {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  overflow-wrap: anywhere;
+}
+
+.ga-card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+.ga-card h3 { font-size: .95rem; margin: 16px 0 8px; }
+.ga-card dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  font-size: .9rem;
+}
+
+.ga-card dt, .ga-strip span, .ga-card p { color: var(--muted); }
+.ga-card dd { margin: 0; text-align: right; }
+.ga-card details { border-top: 1px solid var(--border); }
+.ga-card summary { cursor: pointer; padding: 10px 0; color: var(--accent); }
+.ga-card meter { width: 100%; height: 16px; margin: 2px 0 14px; }
+.ga-card svg { display: block; width: 100%; height: 40px; margin: 4px 0 12px; }
+.ga-card polyline {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ga-events { max-height: 55vh; overflow: auto; }
+.ga-event {
+  display: grid;
+  grid-template-columns: 6em 12em 1fr;
+  gap: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  width: 100%;
+  padding: 12px 8px;
+  border: none;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.ga-event strong { color: var(--accent); }
+.ga-event:hover, .ga-event:focus-visible { background: var(--panel-alt); }
+@media (max-width: 720px) {
+  .ga-grid { grid-template-columns: minmax(0, 1fr); }
+  .ga-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ga-event { grid-template-columns: 5em 1fr; }
+  .ga-event span:last-child { grid-column: 2; }
+}

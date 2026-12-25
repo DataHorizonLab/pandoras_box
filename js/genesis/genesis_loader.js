@@ -30,62 +30,32 @@
   }
 
   async function ensureDeps() {
-    if (!document.getElementById("cosmoStyles")) {
+    for (const [id, href] of [["cosmoStyles", "styles/cosmo_view.css"],
+      ["genesisAnalyticsStyles", "styles/genesis_analytics.css?v=20261225a"]]) {
+      if (document.getElementById(id)) continue;
       const link = document.createElement("link");
-      link.id = "cosmoStyles";
+      link.id = id;
       link.rel = "stylesheet";
-      link.href = "styles/cosmo_view.css";
+      link.href = href;
       document.head.appendChild(link);
     }
-    const scripts = ["genesis_surface.js", "genesis_scene3d.js", "genesis_panel.js",
+    const scripts = ["genesis_pointer.js", "genesis_analytics.js", "genesis_tab_dom.js",
+      "genesis_world_tab.js", "genesis_statistics_tab.js",
+      "genesis_surface.js", "genesis_scene3d.js", "genesis_panel.js",
       "genesis_entities.js", "genesis_graph_inspector.js", "genesis_graph.js"];
     for (const name of scripts) {
-      await loadScript("js/genesis/" + name + "?v=20261224d");
+      await loadScript("js/genesis/" + name + "?v=20261225a");
     }
     if (!global.THREE) {
       global.THREE = await import(new URL("vendor/three.module.min.js", document.baseURI).href);
     }
   }
 
-  function bindPointer(canvas) {
-    let dragging = false;
-    let moved = false;
-    let lx = 0;
-    let ly = 0;
-    canvas.addEventListener("pointerdown", ev => {
-      dragging = true;
-      moved = false;
-      lx = ev.clientX;
-      ly = ev.clientY;
-      canvas.setPointerCapture(ev.pointerId);
-    });
-    canvas.addEventListener("pointermove", ev => {
-      if (!dragging || !scene3d) return;
-      const dx = ev.clientX - lx;
-      const dy = ev.clientY - ly;
-      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-      lx = ev.clientX;
-      ly = ev.clientY;
-      scene3d.dragBy(dx, dy);
-    });
-    canvas.addEventListener("pointerup", ev => {
-      dragging = false;
-      if (!moved && scene3d) {
-        const rect = canvas.getBoundingClientRect();
-        const hit = scene3d.pick(ev.clientX - rect.left, ev.clientY - rect.top);
-        const ep = currentEpoch();
-        if (hit && ep && stageEls) {
-          ui.selectedHit = hit;
-          stageEls.cardEl.dataset.kind = "inspect";
-          stageEls.cardEl.hidden = false;
-          G.panel.renderInspectPanel(stageEls.cardEl, hit, ep, () => { stageEls.cardEl.hidden = true; });
-        }
-      }
-    });
-    canvas.addEventListener("wheel", ev => {
-      ev.preventDefault();
-      if (scene3d) scene3d.zoomBy(ev.deltaY < 0 ? 1.14 : 0.88);
-    }, { passive: false });
+  function jumpToTick(tick) {
+    const idx = ui.meta.epochs.indexOf("E" + String(tick).padStart(4, "0"));
+    if (idx < 0) return;
+    if (playTimer) togglePlay();
+    return showIndex(idx);
   }
 
   function ensureStageDom() {
@@ -130,7 +100,15 @@
       playBtnEl: stageEl.querySelector("#genesisPlayBtn"),
     };
     scene3d = new G.scene3d.GenesisScene3D(global.THREE, canvasEl);
-    bindPointer(canvasEl);
+    G.bindPointer(canvasEl, scene3d, hit => {
+      const ep = currentEpoch();
+      if (hit && ep && stageEls) {
+        ui.selectedHit = hit;
+        stageEls.cardEl.dataset.kind = "inspect";
+        stageEls.cardEl.hidden = false;
+        G.panel.renderInspectPanel(stageEls.cardEl, hit, ep, () => { stageEls.cardEl.hidden = true; });
+      }
+    });
 
     stageEl.querySelector("#genesisZoomIn").addEventListener("click", () => scene3d.zoomBy(1.25));
     stageEl.querySelector("#genesisZoomOut").addEventListener("click", () => scene3d.zoomBy(0.8));
@@ -166,6 +144,14 @@
     if (!ui.active || !ep) return;
     G.graph.sync(ep);
     G.entities.sync(ep);
+    if (ui.epoch !== ep) {
+      if (stageEls?.cardEl.dataset.kind === "inspect") stageEls.cardEl.hidden = true;
+      ui.selectedHit = null;
+      ui.epoch = ep;
+      ui.analytics = G.analytics.sliceAt(ui.meta, ep);
+    }
+    G.worldTab.sync(ui.analytics, jumpToTick);
+    G.statisticsTab.sync(ui.analytics, ep.frame);
   }
 
   const slider = document.getElementById("timeSlider");
@@ -181,7 +167,7 @@
   };
   const legacyTab = V.renderTabIfNeeded;
   V.renderTabIfNeeded = (id, force) => {
-    if (ui.active && ["graphTab", "agentsTab", "worldMapTab"].includes(id)) {
+    if (ui.active && ["graphTab", "agentsTab", "worldMapTab", "worldTab", "rewardsTab"].includes(id)) {
       syncMenus(currentEpoch());
       return;
     }
@@ -246,6 +232,9 @@
     if (!on) {
       G.graph?.reset();
       G.entities?.reset();
+      G.worldTab?.reset();
+      G.statisticsTab?.reset();
+      ui.epoch = ui.analytics = null;
       ui.selectedHit = null;
       ui.cache = new Map();
       ui.meta = null;
