@@ -4,7 +4,11 @@
   const PAGE_SIZE = 100;
   const { add, card, fields, details, tab } = G.tabDom;
 
-  function matter(root, data) {
+  function matter(root, data, onJumpToTick, frame) {
+    if (G.matterCard) {
+      G.matterCard.render(root, data, onJumpToTick, frame);
+      return;
+    }
     const section = card(root, "登録済み物質 · " + data.matterTypes.length);
     for (const item of data.matterTypes) {
       const { matter_id, defined_tick, binding_j, ...properties } = item;
@@ -15,6 +19,7 @@
 
   function rules(root, data) {
     const section = card(root, "反応規則・世界設定");
+    section.classList.add("ga-wide");
     add(section, "h3", "登録済み反応規則 · " + data.interactions.length);
     for (const item of data.interactions) {
       const { rule_id, defined_tick, ...parameters } = item;
@@ -58,8 +63,8 @@
     showMore();
   }
 
-  G.worldTab = tab("worldTab", "世界・年表", (root, data, onJumpToTick) => {
-    matter(root, data);
+  G.worldTab = tab("worldTab", "世界・年表", (root, data, onJumpToTick, frame) => {
+    matter(root, data, onJumpToTick, frame);
     rules(root, data);
     chronicle(root, data, onJumpToTick);
   });

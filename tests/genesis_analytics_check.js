@@ -76,11 +76,11 @@ const document = {
   head: {
     appendChild(node) {
       if (!node.src) {
-        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225d$/);
+        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225f$/);
         return;
       }
-      assert.ok(node.src.endsWith("?v=20261225d"));
-      if (/genesis_(pointer|entities|surface|scene3d|graph|graph_inspector|analytics|tab_dom|world_tab|statistics_tab)\.js/.test(node.src)) {
+      assert.ok(node.src.endsWith("?v=20261225f"));
+      if (/genesis_(pointer|entities|surface|scene3d|graph|graph_inspector|analytics|tab_dom|matter_card|world_tab|statistics_tab)\.js/.test(node.src)) {
         execute(node.src.split("?")[0]);
       }
       node.onload();
@@ -116,7 +116,10 @@ const context = vm.createContext({
   clearInterval() { playing = false; },
   async fetch(url) {
     const tick = Number(url.match(/E(\d+)/)[1]);
-    const frame = { sites: [], edges: [], structures: [], totals: { energy_j: tick * 10 } };
+    const frame = {
+      sites: tick === 2 ? [{ q: 0, r: 0, amounts: { future: 7 } }] : [],
+      edges: [], structures: [], totals: { energy_j: tick * 10 },
+    };
     return { ok: true, json: async () => ({ tick, frame }) };
   },
 });
@@ -128,8 +131,12 @@ function execute(path) {
 const meta = {
   epochs: ["E0001", "E0002"],
   analytics: {
-    matter_types: [{ matter_id: "future", defined_tick: 2, binding_j: 1 }],
-    interactions: [{ rule_id: "future-rule", defined_tick: 2 }],
+    matter_types: [{
+      matter_id: "future", defined_tick: 2, binding_j: 1, phase_temp_j: 8, charges: [1, 0, 0, 0],
+      cohesion: 0.8, mobility: 0.2, emissivity: 0.1, opacity: 0.9,
+      origin: { purpose: "基礎粒子を登録", statement: "高凝集の物質を定義する。" },
+    }],
+    interactions: [{ rule_id: "future-rule", defined_tick: 2, reactants: { future: 2 }, products: { future: 1 }, rate: 0.5 }],
     settings_history: [
       { tick: 1, kind: "time_concept", value: "early" },
       { tick: 2, kind: "time_concept", value: "future-time" },
@@ -243,9 +250,13 @@ async function test() {
     assert.equal(host.children[0].style.display, "none");
   }
   assert.match(text(world), /future-rule/);
+  assert.match(text(world), /強くまとまり、動きにくく、光を通しにくい性質/);
+  assert.match(text(world), /実在 7 · 1領域/);
+  assert.match(text(world), /基礎粒子を登録/);
+  assert.match(text(world), /高凝集の物質を定義する/);
   assert.match(text(rewards), /interact:CONSERVATION_MISMATCH/);
   assert.equal(all(rewards).filter(node => node.tag === "svg").length, 4);
-  const rows = all(world).filter(node => node.tag === "button");
+  const rows = all(world).filter(node => node.className === "ga-event");
   assert.match(text(rows[0]), /T2/);
   assert.match(text(rows[2]), /<img>/);
   byId("genesisPlayBtn").click();
