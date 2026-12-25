@@ -76,10 +76,10 @@ const document = {
   head: {
     appendChild(node) {
       if (!node.src) {
-        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225i$/);
+        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225j$/);
         return;
       }
-      assert.ok(node.src.endsWith("?v=20261225i"));
+      assert.ok(node.src.endsWith("?v=20261225j"));
       if (/genesis_(pointer|entities|surface|scene3d|graph|graph_inspector|analytics|tab_dom|matter_card|world_tab|statistics_tab)\.js/.test(node.src)) {
         execute(node.src.split("?")[0]);
       }

@@ -24,11 +24,21 @@
     );
   }
 
-  function describe(data) {
-    return fields.filter(key => Object.hasOwn(data, key)).map(key => {
-      if (key === "cells") return "cells.length  " + data.cells.length;
-      return key + "  " + JSON.stringify(data[key]);
-    }).join("\n");
+  function describe(data, mind) {
+    const lines = [];
+    if (mind) {
+      lines.push("思考  " + (mind.thought || "—"));
+      lines.push("行動  " + JSON.stringify(mind.action) + " (" + (mind.accepted ? "受理" : mind.code) + ")");
+      if (mind.accepted && mind.action?.type === "signal" && mind.detail?.content) {
+        lines.push("発信 → " + mind.detail.target + "  「" + mind.detail.content + "」");
+      }
+      lines.push("");
+    }
+    for (const key of fields) {
+      if (!Object.hasOwn(data, key)) continue;
+      lines.push(key === "cells" ? "cells.length  " + data.cells.length : key + "  " + JSON.stringify(data[key]));
+    }
+    return lines.join("\n");
   }
 
   function mount() {
@@ -103,8 +113,9 @@
         list.append(button);
       }
     }
+    const minds = new Map((ep.organisms || []).map(o => [o.structure_id, o]));
     for (const detail of [byId("worldDetail"), tabDetail]) {
-      const body = element("div", active ? describe(active.data) : empty, "mono");
+      const body = element("div", active ? describe(active.data, minds.get(active.id)) : empty, "mono");
       body.style.whiteSpace = "pre-wrap";
       body.style.overflowWrap = "anywhere";
       detail.replaceChildren(body);

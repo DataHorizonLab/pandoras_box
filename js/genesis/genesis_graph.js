@@ -14,6 +14,7 @@
     ADOPTED: ["採用", "#ffca65", ""], ALIGNED: ["一致", "#65dfb7", ""],
     CONTESTED: ["相違", "#ff9081", "6 5"], REPLICATED_FROM: ["複製元", "#c9a6ff", "3 3"],
     TRANSFERRED_TO: ["物質移動", "#7acaff", ""], TARGETED_CELL: ["セル指定", "#ff55da", "10 3"],
+    COMMUNICATED_WITH: ["信号・会話", "#7ef9a9", "4 2"],
   };
   const disabled = new Set();
   const saved = new Map();

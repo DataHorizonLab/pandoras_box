@@ -27,7 +27,7 @@
     }
     const settings = data.settings;
     fields(section, { 時間概念: settings.time_concept, 放射設定: settings.emission });
-    for (const [key, title] of [["exchange", "拡散"], ["topology", "空間"]]) {
+    for (const [key, title] of [["exchange", "拡散"], ["topology", "空間"], ["outflow", "外部流出"]]) {
       const box = details(section, title + " · " + key);
       if (settings[key]) fields(box, settings[key]);
       else add(box, "p", "未設定");

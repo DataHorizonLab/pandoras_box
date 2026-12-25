@@ -116,6 +116,15 @@
       cardEl.appendChild(el("div", "cosmo-sub", "移動: " + st.mobility + " · 複雑度: " + st.complexity + " · 子数: " + st.offspring + " · 継承度: " + (st.heritability === null ? "—" : st.heritability)));
       const evs = (st.evidence || []).slice(-6).map(e => "T" + e.step + ":" + e.kind).join(", ");
       cardEl.appendChild(el("div", "cosmo-sub", "根拠: " + (evs || "—")));
+      const mind = (epoch.organisms || []).find(o => o.structure_id === st.structure_id);
+      if (mind) {
+        cardEl.appendChild(el("div", "cosmo-row", "個体推論 (Gemma)"));
+        cardEl.appendChild(el("div", "cosmo-sub", "思考: " + (mind.thought || "—")));
+        cardEl.appendChild(el("div", "cosmo-sub", "行動: " + JSON.stringify(mind.action) + " [" + (mind.accepted ? "OK" : mind.code) + "]"));
+        if (mind.accepted && mind.action?.type === "signal" && mind.detail?.content) {
+          cardEl.appendChild(el("div", "cosmo-sub", "発信 → " + mind.detail.target + ": 「" + mind.detail.content + "」"));
+        }
+      }
       return;
     }
     const s = hit.site;
