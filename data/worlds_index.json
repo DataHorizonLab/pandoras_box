@@ -1,16 +1,1 @@
-{
-    "schema_version":  2,
-    "format":  "web_split_v1",
-    "worlds":  [
-                   {
-                       "world_id":  "genesis_v21_10k",
-                       "world_name":  "VOID GARDEN v2.1 10k（T600・2領域・0構造・進行中）",
-                       "format":  "genesis_v2",
-                       "latest_tick":  600,
-                       "region_count":  2,
-                       "lineage_count":  0,
-                       "meta_rel":  "data/genesis_v21_10k/meta.json",
-                       "epochs_dir_rel":  "data/genesis_v21_10k/epochs"
-                   }
-               ]
-}
+{"schema_version":2,"format":"web_split_v1","worlds":[]}
