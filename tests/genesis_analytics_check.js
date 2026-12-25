@@ -10,14 +10,16 @@ function element(tag) {
   const children = [];
   const events = {};
   const node = {
-    tag, children, style: {}, dataset: {}, textContent: "",
+    tag, children, childNodes: children, style: {}, dataset: {}, textContent: "",
     classList: { add() {}, contains() { return false; } },
-    append(child) {
-      children.push(child);
-      child.remove = () => children.splice(children.indexOf(child), 1);
+    append(...items) {
+      for (const child of items) {
+        children.push(child);
+        if (typeof child !== "string") child.remove = () => children.splice(children.indexOf(child), 1);
+      }
     },
     prepend(child) { children.unshift(child); },
-    replaceChildren() { children.length = 0; },
+    replaceChildren(...items) { children.splice(0, children.length, ...items); },
     setAttribute(key, value) { node[key] = value; },
     addEventListener(key, handler) { events[key] = handler; },
     click() { events.click(); },
@@ -57,7 +59,7 @@ const V = {
 };
 const mock = { reset() {}, sync() {} };
 const G = {
-  graph: mock, entities: mock,
+  entities: mock,
   scene3d: { GenesisScene3D: class {
     syncFrame() {}
     setActive() {}
@@ -65,19 +67,37 @@ const G = {
 };
 let playing = false;
 const document = {
+  body: element("body"),
   getElementById: byId, querySelector: byId, createElement: element,
   createElementNS: (_, tag) => element(tag), addEventListener() {},
   head: {
     appendChild(node) {
       if (!node.src) return;
-      assert.ok(node.src.endsWith("?v=20261225a"));
-      if (/genesis_(pointer|analytics|tab_dom|world_tab|statistics_tab)\.js/.test(node.src)) {
+      assert.ok(node.src.endsWith("?v=20261225c"));
+      if (/genesis_(pointer|graph|graph_inspector|analytics|tab_dom|world_tab|statistics_tab)\.js/.test(node.src)) {
         execute(node.src.split("?")[0]);
       }
       node.onload();
     },
   },
 };
+const classes = new Set();
+document.body.classList.toggle = (name, on) => on ? classes.add(name) : classes.delete(name);
+const back = byId("header .shell-return");
+back.textContent = "🗺️ 箱庭へ戻る";
+const graphRoot = byId("graphSvg");
+let viewport;
+graphRoot.before = wrapper => {
+  assert.equal(viewport, undefined);
+  viewport = wrapper;
+  wrapper.replaceWith = child => {
+    assert.equal(child, graphRoot);
+    viewport = undefined;
+  };
+};
+byId("graphTab").querySelectorAll = () => [byId("nodes"), byId("edges")];
+byId("nodeInspector").previousElementSibling = element("h2");
+
 const context = vm.createContext({
   document,
   window: { GenesisViewer: G, AgentpiaViewer: V, THREE: {}, addEventListener() {} },
@@ -139,6 +159,19 @@ function checkCheckpoint() {
 async function test() {
   execute("js/genesis/genesis_loader.js");
   await G.loader.loadGenesisWorld(bundle, meta);
+  assert.ok(classes.has("genesis-mode"));
+  assert.equal(back.textContent, "← 3D観測へ");
+  assert.equal(viewport.children[0], graphRoot);
+  assert.equal(viewport.style.width, "100%");
+  assert.equal(viewport.style.maxWidth, "100%");
+  assert.equal(viewport.style.overflowX, "auto");
+  assert.equal(viewport.style.webkitOverflowScrolling, "touch");
+  assert.equal(graphRoot.style.minWidth, "560px");
+  const nodes = ["a", "b"].map(id => ({ id, name: id, node_type: "structure", active: true }));
+  const edges = [{ src: "a", dst: "b", edge_type: "REPLICATED_FROM" }];
+  G.graph.sync({ graph: { tick: 2, nodes, edges } });
+  assert.ok(all(graphRoot).some(item => item.tag === "rect" && item.fill === "#0d182d"));
+  assert.ok(all(graphRoot).some(item => item.tag === "line" && item.stroke === "#253a5c"));
   checkCheckpoint();
   for (const host of [world, rewards]) {
     V.renderTabIfNeeded(host.tag);
@@ -166,6 +199,10 @@ async function test() {
   await G.loader.loadGenesisWorld(bundle, { epochs: meta.epochs });
   for (const host of [world, rewards]) assert.match(text(host), /分析データがありません/);
   G.loader.setActive(false);
+  assert.equal(classes.has("genesis-mode"), false);
+  assert.equal(back.textContent, "🗺️ 箱庭へ戻る");
+  assert.equal(viewport, undefined);
+  assert.equal(graphRoot.style.minWidth, "");
   for (const host of [world, rewards]) {
     assert.equal(host.children.length, 1);
     assert.equal(host.children[0].style.display, "flex");

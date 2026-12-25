@@ -29,7 +29,7 @@
   }
 
   function label(x, y, text, size = 16) {
-    return svg("text", { x, y, fill: "#e6f4ec", "text-anchor": "middle", "font-size": size }, text);
+    return svg("text", { x, y, fill: "#e2ecff", "text-anchor": "middle", "font-size": size }, text);
   }
 
   function controls(graph) {
@@ -41,10 +41,13 @@
       const heading = panel.previousElementSibling;
       const root = byId("graphSvg");
       viewport = document.createElement("div");
+      viewport.style.width = "100%";
+      viewport.style.maxWidth = "100%";
+      viewport.style.webkitOverflowScrolling = "touch";
       viewport.style.overflowX = "auto";
       root.before(viewport);
       viewport.append(root);
-      root.style.minWidth = "720px";
+      root.style.minWidth = "560px";
       for (const el of [nodes, edges, legend, byId("graphStatsText"), root, panel, heading]) {
         saved.set(el, [...el.childNodes]);
       }
@@ -157,7 +160,7 @@
     const badge = svg("g", { transform: `translate(${mx} ${my})`, opacity: lit ? 1 : 0.35 });
     selectable(badge, id);
     badge.append(svg("rect", {
-      x: -w / 2, y: -14, width: w, height: 28, rx: 14, fill: "#12211f",
+      x: -w / 2, y: -14, width: w, height: 28, rx: 14, fill: "#0d182d",
       stroke: selected === id ? "white" : color, "stroke-width": selected === id ? 3 : 1.5,
     }), label(0, 6, text, 17));
     return badge;
@@ -202,7 +205,7 @@
     const near = new Set(edges.filter(lit).flatMap(e => [e.src, e.dst]));
     G.graphInspector.render(epoch, focus, () => choose(null));
     root.append(label(94, 36, "円卓の茶会"), label(94, 383, "観測対象"),
-      svg("line", { x1: 26, x2: 874, y1: 358, y2: 358, stroke: "#506b5f" }));
+      svg("line", { x1: 26, x2: 874, y1: 358, y2: 358, stroke: "#253a5c" }));
     if (!world.length) {
       const filtered = graph.nodes.some(n => n.node_type !== "roundtable");
       root.append(label(450, 400, filtered ? "フィルターで非表示" : "観測された構造・生物はまだありません（0件）", 20));
@@ -237,7 +240,7 @@
         opacity: !focus || chosen || near.has(n.id) ? 1 : 0.24,
       });
       group.append(svg("title", {}, n.id), svg("circle", {
-        r: 16, fill: n.active ? color : "#293c35", stroke: chosen ? "white" : color,
+        r: 16, fill: n.active ? color : "#253a5c", stroke: chosen ? "white" : color,
         "stroke-width": chosen ? 5 : 2, "stroke-dasharray": n.active ? "none" : "3 3",
       }), label(0, 41, n.name.length > 15 ? n.name.slice(0, 14) + "…" : n.name));
       selectable(group, n.id);
