@@ -1,1 +1,16 @@
-{"schema_version":2,"format":"web_split_v1","worlds":[]}
+{
+    "schema_version":  2,
+    "format":  "web_split_v1",
+    "worlds":  [
+                   {
+                       "world_id":  "genesis_v21_10k",
+                       "world_name":  "VOID GARDEN v2.1 (26B-A4B)（T30・3領域・0構造・完了）",
+                       "format":  "genesis_v2",
+                       "latest_tick":  30,
+                       "region_count":  3,
+                       "lineage_count":  0,
+                       "meta_rel":  "data/genesis_v21_10k/meta.json",
+                       "epochs_dir_rel":  "data/genesis_v21_10k/epochs"
+                   }
+               ]
+}
