@@ -31,7 +31,7 @@
 
   async function ensureDeps() {
     for (const [id, href] of [["cosmoStyles", "styles/cosmo_view.css"],
-      ["genesisAnalyticsStyles", "styles/genesis_analytics.css?v=20261225d"]]) {
+      ["genesisAnalyticsStyles", "styles/genesis_analytics.css?v=20261225e"]]) {
       if (document.getElementById(id)) continue;
       const link = document.createElement("link");
       link.id = id;
@@ -44,7 +44,7 @@
       "genesis_surface.js", "genesis_scene3d.js", "genesis_panel.js",
       "genesis_entities.js", "genesis_graph_inspector.js", "genesis_graph.js"];
     for (const name of scripts) {
-      await loadScript("js/genesis/" + name + "?v=20261225d");
+      await loadScript("js/genesis/" + name + "?v=20261225e");
     }
     if (!global.THREE) {
       global.THREE = await import(new URL("vendor/three.module.min.js", document.baseURI).href);

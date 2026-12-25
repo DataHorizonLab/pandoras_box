@@ -99,21 +99,31 @@
     return mesh;
   }
 
-  // Inset every closed face. Only the middle of an open face reaches the shared boundary.
+  // Inset closed faces; seal open edges & fully-open 3-cell corners seamlessly without hiding real cuts.
   function perimeter(point, lookup, open) {
     const { q, r } = point.s;
-    const samples = [];
-    DIRECTIONS.forEach(([dq, dr], side) => {
+    const here = [q, r].join();
+    const nbs = DIRECTIONS.map(([dq, dr]) => {
       const key = [q + dq, r + dr].join();
-      const neighbor = open.has([q, r].join() + ":" + key) && lookup.get(key);
+      return open.has(here + ":" + key) ? { key, pt: lookup.get(key) } : null;
+    });
+    const samples = [];
+    DIRECTIONS.forEach((_, side) => {
+      const nb = nbs[side]?.pt;
+      const prev = nbs[(side + 5) % 6];
+      const next = nbs[(side + 1) % 6];
+      const prevOpen = Boolean(nb && prev?.pt && open.has(nbs[side].key + ":" + prev.key));
+      const nextOpen = Boolean(nb && next?.pt && open.has(nbs[side].key + ":" + next.key));
       const angle = side * Math.PI / 3;
       for (let i = 0; i < SIDE_STEPS; i++) {
         const offset = i / SIDE_STEPS - 0.5;
-        const bridge = neighbor ? clamp(2 - Math.abs(offset) * 4, 0, 1) : 0;
+        const cornerNb = offset < 0 ? (prevOpen ? prev.pt : null) : (nextOpen ? next.pt : null);
+        const bridge = !nb ? 0 : cornerNb ? 1 : clamp(2 - Math.abs(offset) * 4, 0, 1);
+        const u = cornerNb ? clamp(Math.abs(offset) * 2, 0, 1) : 0;
         const scale = HEX_R * (0.81 + 0.19 * bridge - 0.06 * (2 * offset) ** 4 * (1 - bridge));
         const dx = scale * (SQRT3 / 2 * Math.cos(angle) - offset * Math.sin(angle));
         const dz = scale * (SQRT3 / 2 * Math.sin(angle) + offset * Math.cos(angle));
-        samples.push({ dx, dz, bridge, other: neighbor ? neighbor.st : point.st });
+        samples.push({ dx, dz, bridge, u, other: nb ? nb.st : point.st, third: cornerNb ? cornerNb.st : null });
       }
     });
     return samples;
@@ -130,15 +140,19 @@
       const t = ring / RINGS;
       const smooth = t * t * (3 - 2 * t);
       const start = pos.length / 3;
-      samples.forEach(({ dx, dz, bridge, other }, i) => {
-        const blend = smooth * bridge * 0.5;
-        const relief = 1 - smooth * (0.8 - bridge * 0.65);
-        const y = mix(st.height, other.height, blend) * relief;
+      samples.forEach(({ dx, dz, bridge, u, other, third }, i) => {
+        const tw = third ? (2 * u) / (3 + u) : 0;
+        const oHeight = third ? mix(other.height, third.height, tw) : other.height;
+        const oAlpha = third ? mix(other.alpha, third.alpha, tw) : other.alpha;
+        const oColor = third ? other.color.clone().lerp(third.color, tw) : other.color;
+        const blend = smooth * bridge * (0.5 + (third ? u / 6 : 0));
+        const relief = 1 - smooth * 0.82 * (1 - bridge);
+        const y = mix(st.height, oHeight, blend) * relief;
         pos.push(wx + t * dx, y, wz + t * dz);
-        const contour = Math.sin(y * 0.32) * (0.07 + st.mobility * 0.1) * (1 - smooth);
-        const light = phase ? 1 : 0.44 + relief * 0.56 + contour;
-        const color = st.color.clone().lerp(other.color, blend).multiplyScalar(light);
-        col.push(color.r, color.g, color.b, phase ? 1 : mix(st.alpha, other.alpha, blend));
+        const contour = Math.sin(y * 0.32) * (0.04 + st.mobility * 0.06) * (1 - smooth) * (1 - bridge * 0.5);
+        const light = phase ? 1 : 0.48 + relief * 0.52 + contour;
+        const color = st.color.clone().lerp(oColor, blend).multiplyScalar(light);
+        col.push(color.r, color.g, color.b, phase ? 1 : mix(st.alpha, oAlpha, blend));
         const a = start + i;
         const b = start + (i + 1) % n;
         if (ring === 1) indices.push(center, b, a);
