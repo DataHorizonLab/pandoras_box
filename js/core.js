@@ -145,9 +145,11 @@
       opts.push('<option value="' + esc(wid) + '">' + esc(wid) + "</option>");
     } else {
       for (const w of worlds) {
-        const label = w.format === "cosmo_split_v1"
-          ? w.world_id + " (創世 T" + (w.latest_tick || 0) + " / " + (w.region_count || 0) + "領域)"
-          : w.world_id + " (" + formatTimeKey("Y" + w.latest_year + "-W" + String(w.latest_week).padStart(2, "0"), w) + " / " + w.agent_count + "人)";
+        const label = w.format === "genesis_v2"
+          ? (w.world_name || (w.world_id + " (T" + (w.latest_tick || 0) + " / " + (w.region_count || 0) + "領域)"))
+          : w.format === "cosmo_split_v1"
+            ? w.world_id + " (創世 T" + (w.latest_tick || 0) + " / " + (w.region_count || 0) + "領域)"
+            : w.world_id + " (" + formatTimeKey("Y" + w.latest_year + "-W" + String(w.latest_week).padStart(2, "0"), w) + " / " + w.agent_count + "人)";
         opts.push(
           '<option value="' + esc(w.world_id) + '"' + (w.world_id === wid ? " selected" : "") + ">" +
           esc(label) + "</option>"
