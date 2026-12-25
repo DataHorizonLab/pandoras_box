@@ -1,11 +1,9 @@
 "use strict";
 
-// Plan 2 (`genesis_v2`) Continuous 3D Field & Surface Mesh Builder from 5 universal phase values.
 (function (global) {
   const G = (global.GenesisViewer = global.GenesisViewer || {});
   const HEX_R = 110;
   const SQRT3 = Math.sqrt(3);
-  const THRESH = 0.28;
 
   function axialToXZ(q, r) {
     return [HEX_R * (SQRT3 * q + (SQRT3 * 0.5) * r), HEX_R * (1.5 * r)];
@@ -15,159 +13,174 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
-  function phaseStyle(phase) {
-    const c = clamp(Number((phase && phase.cohesion) || 0), 0, 1);
-    const m = clamp(Number((phase && phase.mobility) || 0), 0, 1);
-    const e = clamp(Number((phase && phase.emissivity) || 0), 0, 1);
-    const o = clamp(Number((phase && phase.opacity) || 0), 0, 1);
-    const ed = Math.max(0, Number((phase && phase.energy_density) || 0));
-    const r = clamp(0.18 + e * 0.72 + c * 0.14, 0, 1);
-    const g = clamp(0.24 + m * 0.56 + e * 0.22, 0, 1);
-    const b = clamp(0.34 + c * 0.44 + m * 0.26 - e * 0.16, 0, 1);
-    const height = 24 + c * 42 + Math.min(96, Math.log1p(ed) * 14);
-    return {
-      r,
-      g,
-      b,
-      emissive: e,
-      height,
-      alpha: clamp(0.34 + o * 0.66, 0.34, 1),
-      rough: clamp(0.84 - m * 0.54, 0.16, 0.88),
-    };
+  const DIRECTIONS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const SIDE_STEPS = 8;
+  const RINGS = 10;
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  function phaseStyle(THREE, phase = {}, mode) {
+    const unit = key => clamp(Number(phase?.[key] || 0), 0, 1);
+    const c = unit("cohesion");
+    const m = unit("mobility");
+    const e = unit("emissivity");
+    const o = unit("opacity");
+    const density = Math.min(1, Math.log1p(Math.max(0, phase?.energy_density || 0)) / 7);
+    const height = 24 + c * 42 + density * 96;
+    const color = new THREE.Color(
+      0.035 + e * 1.4 + c * 0.38 + density * 0.25,
+      0.09 + m * 0.55 + e * 0.45 + density * 0.32,
+      0.24 + m * 0.42 + c * 0.48 - e * 0.18
+    ).multiplyScalar(0.45 + o * 0.55);
+    if (mode === "phase") {
+      const teal = new THREE.Color(0x16ffda);
+      if (c <= 0.5) color.setHex(0x251886).lerp(teal, (2 * c) ** 2);
+      else color.copy(teal).lerp(new THREE.Color(0xffac24), 2 * c - 1);
+    }
+    return { height, color, emissive: e, alpha: 0.45 + o * 0.55, mobility: m };
   }
 
-  function buildSmoothSurface(THREE, sites) {
-    const N = sites.length > 40 ? 96 : 80;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
+  function layout(THREE, sites, mode) {
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    let sum = 0;
     const pts = sites.map(s => {
-      const [wx, wz] = axialToXZ(Number(s.q || 0), Number(s.r || 0));
-      if (wx < minX) minX = wx;
-      if (wx > maxX) maxX = wx;
-      if (wz < minZ) minZ = wz;
-      if (wz > maxZ) maxZ = wz;
-      return { s, wx, wz, st: phaseStyle(s.phase) };
+      const [wx, wz] = axialToXZ(s.q, s.r);
+      minX = Math.min(minX, wx);
+      minZ = Math.min(minZ, wz);
+      maxX = Math.max(maxX, wx);
+      maxZ = Math.max(maxZ, wz);
+      const st = phaseStyle(THREE, s.phase, mode);
+      sum += st.height;
+      return { s, wx, wz, st };
     });
-    const pad = HEX_R * 2.4;
-    const span = Math.max(680, (maxX - minX) + pad * 2, (maxZ - minZ) + pad * 2);
-    const cx = (minX + maxX) * 0.5;
-    const cz = (minZ + maxZ) * 0.5;
-    const x0 = cx - span * 0.5;
-    const z0 = cz - span * 0.5;
-    const step = span / (N - 1);
-    const invSpan = (N - 1) / span;
-    const radG = (HEX_R * 1.68) * invSpan;
-    const invR = 1 / Math.max(0.5, radG);
-
-    const total = N * N;
-    const dens = new Float32Array(total);
-    const elev = new Float32Array(total);
-    const rBuf = new Float32Array(total);
-    const gBuf = new Float32Array(total);
-    const bBuf = new Float32Array(total);
-    let alphaSum = 0;
-    let roughSum = 0;
-    let emSum = 0;
-
-    for (const p of pts) {
-      alphaSum += p.st.alpha;
-      roughSum += p.st.rough;
-      emSum += p.st.emissive;
-      const gcx = (p.wx - x0) * invSpan;
-      const gcz = (p.wz - z0) * invSpan;
-      const gx0 = Math.max(0, Math.floor(gcx - radG));
-      const gx1 = Math.min(N - 1, Math.ceil(gcx + radG));
-      const gz0 = Math.max(0, Math.floor(gcz - radG));
-      const gz1 = Math.min(N - 1, Math.ceil(gcz + radG));
-      for (let gz = gz0; gz <= gz1; gz += 1) {
-        const dz = (gz - gcz) * invR;
-        const dz2 = dz * dz;
-        const row = gz * N;
-        for (let gx = gx0; gx <= gx1; gx += 1) {
-          const dx = (gx - gcx) * invR;
-          const u2 = dx * dx + dz2;
-          if (u2 >= 1) continue;
-          const k = (1 - u2) * (1 - u2);
-          const idx = row + gx;
-          dens[idx] += k;
-          elev[idx] += p.st.height * k;
-          rBuf[idx] += p.st.r * k;
-          gBuf[idx] += p.st.g * k;
-          bBuf[idx] += p.st.b * k;
-        }
-      }
-    }
-
-    let sumY = 0;
-    let cntY = 0;
-    for (let i = 0; i < total; i += 1) {
-      const w = dens[i];
-      if (w <= 1e-4) continue;
-      const invW = 1 / w;
-      const dome = clamp((w - THRESH) / 0.72, 0, 1);
-      const smooth = dome * dome * (3 - 2 * dome);
-      elev[i] = (elev[i] * invW) * (0.22 + 0.78 * smooth);
-      rBuf[i] *= invW;
-      gBuf[i] *= invW;
-      bBuf[i] *= invW;
-      if (w >= THRESH) { sumY += elev[i]; cntY += 1; }
-    }
-
-    const pos = [];
-    const col = [];
-    const indices = [];
-    const vMap = new Int32Array(total).fill(-1);
-    function getV(gx, gz) {
-      const idx = gz * N + gx;
-      if (vMap[idx] !== -1) return vMap[idx];
-      const w = dens[idx];
-      const vIdx = pos.length / 3;
-      pos.push(x0 + gx * step, w >= THRESH ? elev[idx] : 0, z0 + gz * step);
-      const glow = 0.88 + clamp(w - THRESH, 0, 0.8) * 0.22;
-      col.push(
-        clamp((rBuf[idx] || 0.2) * glow, 0, 1),
-        clamp((gBuf[idx] || 0.26) * glow, 0, 1),
-        clamp((bBuf[idx] || 0.36) * glow, 0, 1)
-      );
-      vMap[idx] = vIdx;
-      return vIdx;
-    }
-
-    for (let gz = 0; gz < N - 1; gz += 1) {
-      const row = gz * N;
-      for (let gx = 0; gx < N - 1; gx += 1) {
-        const i00 = row + gx;
-        const active = (dens[i00] >= THRESH ? 1 : 0) + (dens[i00 + 1] >= THRESH ? 1 : 0) +
-          (dens[i00 + N] >= THRESH ? 1 : 0) + (dens[i00 + N + 1] >= THRESH ? 1 : 0);
-        if (!active) continue;
-        const a = getV(gx, gz);
-        const b = getV(gx + 1, gz);
-        const c = getV(gx, gz + 1);
-        const d = getV(gx + 1, gz + 1);
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    const avgAlpha = alphaSum / Math.max(1, pts.length);
-    const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: roughSum / Math.max(1, pts.length),
-      metalness: 0.08,
-      emissive: new THREE.Color(0.28, 0.42, 0.62),
-      emissiveIntensity: (emSum / Math.max(1, pts.length)) * 0.55,
-      transparent: avgAlpha < 0.96,
-      opacity: avgAlpha,
-      side: THREE.DoubleSide,
-    });
-    return { mesh: new THREE.Mesh(geo, mat), pts, cx, cz, midY: cntY ? sumY / cntY : 20, span };
+    if (!pts.length) return { pts, cx: 0, cz: 0, midY: 20, span: 900 };
+    const span = Math.max(680, Math.max(maxX - minX, maxZ - minZ) + HEX_R * 4.8);
+    return { pts, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, midY: sum / pts.length, span };
   }
 
-  G.surface = { HEX_R, clamp, buildSmoothSurface };
+  function addGlow(THREE, mesh, pts) {
+    const positions = [];
+    const colors = [];
+    for (const { wx, wz, st } of pts) {
+      if (st.emissive < 0.5) continue;
+      positions.push(wx, st.height + 6, wz);
+      colors.push(st.emissive, st.emissive * 0.78, st.emissive * 0.38);
+    }
+    if (!positions.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    mesh.add(new THREE.Points(geo, new THREE.ShaderMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec3 lightColor;
+        void main() {
+          lightColor = color;
+          vec4 p = modelViewMatrix * vec4(position, 1.);
+          gl_Position = projectionMatrix * p;
+          gl_PointSize = clamp(52000. / -p.z, 5., 64.);
+        }`,
+      fragmentShader: `
+        varying vec3 lightColor;
+        void main() {
+          vec2 d = gl_PointCoord - .5;
+          gl_FragColor = vec4(lightColor, exp(-20. * dot(d, d)));
+        }`
+    })));
+  }
+
+  function lattice(THREE, pts) {
+    const geo = new THREE.CylinderGeometry(HEX_R * 0.72, HEX_R * 0.78, 1, 6);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(), pts.length);
+    pts.forEach(({ wx, wz, st }, i) => {
+      const matrix = new THREE.Matrix4().makeScale(1, st.height, 1);
+      mesh.setMatrixAt(i, matrix.setPosition(wx, st.height / 2, wz));
+      mesh.setColorAt(i, st.color);
+    });
+    return mesh;
+  }
+
+  // Inset every closed face. Only the middle of an open face reaches the shared boundary.
+  function perimeter(point, lookup, open) {
+    const { q, r } = point.s;
+    const samples = [];
+    DIRECTIONS.forEach(([dq, dr], side) => {
+      const key = [q + dq, r + dr].join();
+      const neighbor = open.has([q, r].join() + ":" + key) && lookup.get(key);
+      const angle = side * Math.PI / 3;
+      for (let i = 0; i < SIDE_STEPS; i++) {
+        const offset = i / SIDE_STEPS - 0.5;
+        const bridge = neighbor ? clamp(2 - Math.abs(offset) * 4, 0, 1) : 0;
+        const scale = HEX_R * (0.81 + 0.19 * bridge - 0.06 * (2 * offset) ** 4 * (1 - bridge));
+        const dx = scale * (SQRT3 / 2 * Math.cos(angle) - offset * Math.sin(angle));
+        const dz = scale * (SQRT3 / 2 * Math.sin(angle) + offset * Math.cos(angle));
+        samples.push({ dx, dz, bridge, other: neighbor ? neighbor.st : point.st });
+      }
+    });
+    return samples;
+  }
+
+  function appendCell(point, samples, buffers, phase) {
+    const { pos, col, indices } = buffers;
+    const { wx, wz, st } = point;
+    const center = pos.length / 3;
+    pos.push(wx, st.height, wz);
+    col.push(st.color.r, st.color.g, st.color.b, phase ? 1 : st.alpha);
+    const n = samples.length;
+    for (let ring = 1; ring <= RINGS; ring++) {
+      const t = ring / RINGS;
+      const smooth = t * t * (3 - 2 * t);
+      const start = pos.length / 3;
+      samples.forEach(({ dx, dz, bridge, other }, i) => {
+        const blend = smooth * bridge * 0.5;
+        const relief = 1 - smooth * (0.8 - bridge * 0.65);
+        const y = mix(st.height, other.height, blend) * relief;
+        pos.push(wx + t * dx, y, wz + t * dz);
+        const contour = Math.sin(y * 0.32) * (0.07 + st.mobility * 0.1) * (1 - smooth);
+        const light = phase ? 1 : 0.44 + relief * 0.56 + contour;
+        const color = st.color.clone().lerp(other.color, blend).multiplyScalar(light);
+        col.push(color.r, color.g, color.b, phase ? 1 : mix(st.alpha, other.alpha, blend));
+        const a = start + i;
+        const b = start + (i + 1) % n;
+        if (ring === 1) indices.push(center, b, a);
+        else indices.push(a - n, b, a, a - n, b - n, b);
+      });
+    }
+  }
+
+  function buildSmoothSurface(THREE, sites, edges = [], mode = "field") {
+    const result = layout(THREE, sites, mode);
+    const lookup = new Map(result.pts.map(p => [[p.s.q, p.s.r].join(), p]));
+    const open = new Set();
+    for (const pair of edges) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [a, b] = pair;
+      open.add(a + ":" + b);
+      open.add(b + ":" + a);
+    }
+    const buffers = { pos: [], col: [], indices: [] };
+    const phase = mode === "phase";
+    for (const point of result.pts) {
+      appendCell(point, perimeter(point, lookup, open), buffers, phase);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(buffers.pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(buffers.col, 4));
+    geo.setIndex(buffers.indices);
+    geo.computeVertexNormals();
+    const options = { vertexColors: true, side: THREE.DoubleSide };
+    const material = phase ? new THREE.MeshBasicMaterial({ ...options, toneMapped: false })
+      : new THREE.MeshStandardMaterial({ ...options, transparent: true, roughness: 0.65 });
+    result.mesh = new THREE.Mesh(geo, material);
+    if (!phase) addGlow(THREE, result.mesh, result.pts);
+    return result;
+  }
+
+  function buildSurface(THREE, sites, edges, mode = "field") {
+    if (mode !== "lattice") return buildSmoothSurface(THREE, sites, edges, mode);
+    const result = layout(THREE, sites, mode);
+    result.mesh = lattice(THREE, result.pts);
+    return result;
+  }
+
+  G.surface = { HEX_R, clamp, buildSurface, buildSmoothSurface };
 })(window);

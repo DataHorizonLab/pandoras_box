@@ -208,7 +208,17 @@
       svg("line", { x1: 26, x2: 874, y1: 358, y2: 358, stroke: "#253a5c" }));
     if (!world.length) {
       const filtered = graph.nodes.some(n => n.node_type !== "roundtable");
-      root.append(label(450, 400, filtered ? "フィルターで非表示" : "観測された構造・生物はまだありません（0件）", 20));
+      if (filtered) root.append(label(450, 420, "フィルターで非表示", 20));
+      else {
+        const sites = epoch.frame?.sites || [];
+        const links = epoch.frame?.edges?.length ?? 0;
+        const count = epoch.frame?.structures?.length ?? 0;
+        const low = sites.every(site => site.phase?.cohesion < 0.5);
+        const space = sites.length ? `現在の空間：${sites.length}領域 · ${links}接続` +
+          (low ? "（低凝集状態）" : "") : "空間：0領域（無）";
+        root.append(label(450, 420, `高凝集の持続構造（cohesion≥0.5・3歩維持）：${count}件`, 20),
+          label(450, 457, space, 18));
+      }
     }
     const lanes = new Map();
     const badges = [];

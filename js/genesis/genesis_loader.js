@@ -31,7 +31,7 @@
 
   async function ensureDeps() {
     for (const [id, href] of [["cosmoStyles", "styles/cosmo_view.css"],
-      ["genesisAnalyticsStyles", "styles/genesis_analytics.css?v=20261225c"]]) {
+      ["genesisAnalyticsStyles", "styles/genesis_analytics.css?v=20261225d"]]) {
       if (document.getElementById(id)) continue;
       const link = document.createElement("link");
       link.id = id;
@@ -44,7 +44,7 @@
       "genesis_surface.js", "genesis_scene3d.js", "genesis_panel.js",
       "genesis_entities.js", "genesis_graph_inspector.js", "genesis_graph.js"];
     for (const name of scripts) {
-      await loadScript("js/genesis/" + name + "?v=20261225c");
+      await loadScript("js/genesis/" + name + "?v=20261225d");
     }
     if (!global.THREE) {
       global.THREE = await import(new URL("vendor/three.module.min.js", document.baseURI).href);
@@ -70,6 +70,9 @@
       '<canvas id="genesisCanvas"></canvas>' +
       '<div class="cosmo-hud"><div class="cosmo-bar">' +
       '  <button type="button" class="cosmo-btn active" id="genesisCouncilBtn">🫖 円卓の茶会</button>' +
+      '<button type="button" class="cosmo-btn" data-mode="field" aria-pressed="true">連続</button>' +
+      '<button type="button" class="cosmo-btn" data-mode="lattice" aria-pressed="false">空間</button>' +
+      '<button type="button" class="cosmo-btn" data-mode="phase" aria-pressed="false">物性</button>' +
       '  <span class="cosmo-stat-text" id="genesisStats"></span>' +
       "</div></div>" +
       '<div class="cosmo-zoom-pad">' +
@@ -100,6 +103,13 @@
       playBtnEl: stageEl.querySelector("#genesisPlayBtn"),
     };
     scene3d = new G.scene3d.GenesisScene3D(global.THREE, canvasEl);
+    const modes = stageEl.querySelectorAll(".cosmo-bar [data-mode]");
+    for (const button of modes) {
+      button.addEventListener("click", () => {
+        scene3d.setViewMode(button.dataset.mode);
+        for (const item of modes) item.setAttribute("aria-pressed", String(item === button));
+      });
+    }
     G.bindPointer(canvasEl, scene3d, hit => {
       const ep = currentEpoch();
       if (hit && ep && stageEls) {

@@ -11,7 +11,7 @@ function element(tag) {
   const events = {};
   const node = {
     tag, children, childNodes: children, style: {}, dataset: {}, textContent: "",
-    classList: { add() {}, contains() { return false; } },
+    classList: { toggle() {}, add() {}, contains() { return false; } },
     append(...items) {
       for (const child of items) {
         children.push(child);
@@ -24,6 +24,15 @@ function element(tag) {
     addEventListener(key, handler) { events[key] = handler; },
     click() { events.click(); },
     querySelector(key) { return byId(key.slice(1)); },
+    before() {}, after() {}, getAttribute(key) { return node[key]; },
+    closest() { return { style: {}, parentElement: element("card"), after(child) { node.append(child); } }; },
+    querySelectorAll() {
+      return node.modes ??= Array.from(node.innerHTML.matchAll(/data-mode="(\w+)"/g), match => {
+        const button = element("button");
+        button.dataset.mode = match[1];
+        return button;
+      });
+    },
   };
   return node;
 }
@@ -57,24 +66,21 @@ const V = {
   state: { bundle }, setStatus() {}, esc: String, loadBundle() {},
   renderTabIfNeeded() { assert.fail("legacy render"); },
 };
-const mock = { reset() {}, sync() {} };
-const G = {
-  entities: mock,
-  scene3d: { GenesisScene3D: class {
-    syncFrame() {}
-    setActive() {}
-  } },
-};
+const G = {};
 let playing = false;
 const document = {
   body: element("body"),
+  createComment: element,
   getElementById: byId, querySelector: byId, createElement: element,
   createElementNS: (_, tag) => element(tag), addEventListener() {},
   head: {
     appendChild(node) {
-      if (!node.src) return;
-      assert.ok(node.src.endsWith("?v=20261225c"));
-      if (/genesis_(pointer|graph|graph_inspector|analytics|tab_dom|world_tab|statistics_tab)\.js/.test(node.src)) {
+      if (!node.src) {
+        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225d$/);
+        return;
+      }
+      assert.ok(node.src.endsWith("?v=20261225d"));
+      if (/genesis_(pointer|entities|surface|scene3d|graph|graph_inspector|analytics|tab_dom|world_tab|statistics_tab)\.js/.test(node.src)) {
         execute(node.src.split("?")[0]);
       }
       node.onload();
@@ -84,7 +90,7 @@ const document = {
 const classes = new Set();
 document.body.classList.toggle = (name, on) => on ? classes.add(name) : classes.delete(name);
 const back = byId("header .shell-return");
-back.textContent = "🗺️ 箱庭へ戻る";
+back.textContent = "← VOID GARDEN";
 const graphRoot = byId("graphSvg");
 let viewport;
 graphRoot.before = wrapper => {
@@ -98,7 +104,12 @@ graphRoot.before = wrapper => {
 byId("graphTab").querySelectorAll = () => [byId("nodes"), byId("edges")];
 byId("nodeInspector").previousElementSibling = element("h2");
 
+for (const id of ["worldPeople", "timeSlider", "timeLabel", "worldFeed"]) {
+  byId(id).previousElementSibling = { ...element("heading"), firstChild: element("title") };
+  byId(id).nextElementSibling = element("aside");
+}
 const context = vm.createContext({
+  MutationObserver: class { observe() {} }, setTimeout() {}, requestAnimationFrame() { return 1; },
   document,
   window: { GenesisViewer: G, AgentpiaViewer: V, THREE: {}, addEventListener() {} },
   setInterval() { playing = true; return 1; },
@@ -157,10 +168,64 @@ function checkCheckpoint() {
 }
 
 async function test() {
+  const html = fs.readFileSync("index.html", "utf8");
+  assert.ok(html.includes("<title>VOID GARDEN · agentpia</title>"));
+  assert.ok(html.includes('VOID GARDEN <span class="world-identity">agentpia</span>'));
+  assert.doesNotMatch(html, /Agentopia 公式準拠/);
+  execute("js/viewer_shell.js");
+  assert.match(text(document.body), /VOID GARDEN/);
+  assert.match(text(byId("header")), /← VOID GARDEN/);
+  const source = fs.readFileSync("vendor/three.module.min.js", "utf8");
+  const THREE = await import("data:text/javascript," + encodeURIComponent(source));
+  context.window.THREE = { ...THREE, WebGLRenderer: class {
+    setPixelRatio() {}
+    setSize() {}
+    render(scene, camera) {
+      scene.updateMatrixWorld();
+      camera.updateMatrixWorld();
+    }
+  } };
   execute("js/genesis/genesis_loader.js");
   await G.loader.loadGenesisWorld(bundle, meta);
   assert.ok(classes.has("genesis-mode"));
   assert.equal(back.textContent, "← 3D観測へ");
+  const modes = byId("worldMapTab").children[0].modes;
+  assert.deepEqual(modes.map(button => button.dataset.mode), ["field", "lattice", "phase"]);
+  const scene = new G.scene3d.GenesisScene3D(context.window.THREE, byId("genesisCanvas"));
+  const sites = [0, 0.5, 1].map((cohesion, q) => ({
+    q, r: 0, phase: { cohesion, opacity: cohesion, emissivity: cohesion, energy_density: q }
+  }));
+  const frame = { sites, edges: [[[0, 0], [1, 0]]], structures: [] };
+  const graph = { tick: 2, nodes: [], edges: [] };
+  G.graph.sync({ graph, frame });
+  G.entities.sync({ frame });
+  assert.match(text(graphRoot), /3領域 · 1接続/);
+  assert.match(text(graphRoot), /3歩維持）：0件/);
+  assert.match(text(byId("worldDetail")), /3領域・1接続/);
+  assert.doesNotMatch(text(graphRoot), /低凝集/);
+  G.graph.sync({ graph, frame: { sites: [] } });
+  assert.match(text(graphRoot), /0領域（無）/);
+  scene.syncFrame(frame);
+  for (const button of modes) {
+    button.click();
+    assert.equal(button["aria-pressed"], "true");
+    scene.setViewMode(button.dataset.mode);
+    const mesh = scene.surfaceMesh;
+    if (scene.viewMode === "lattice") assert.equal(mesh.count, 3);
+    else {
+      const { position, color } = mesh.geometry.attributes;
+      const mid = scene.sitePts[1].wx / 2;
+      const xs = Array.from(position.array).filter((_, i) => i % 3 === 0);
+      assert.ok(xs.some(x => Math.abs(x - mid) < 0.001));
+      assert.ok(xs.every(x => Math.abs(x - mid * 3) > 1));
+      assert.equal(mesh.children.length, scene.viewMode === "field" ? 1 : 0);
+      assert.ok(color.getY(color.count / 3) > color.getY(0));
+    }
+    for (const p of scene.sitePts) {
+      const v = new THREE.Vector3(p.wx, p.st.height, p.wz).project(scene.camera);
+      assert.equal(scene.pick((v.x + 1) * 400, (1 - v.y) * 260).site, p.s);
+    }
+  }
   assert.equal(viewport.children[0], graphRoot);
   assert.equal(viewport.style.width, "100%");
   assert.equal(viewport.style.maxWidth, "100%");
@@ -200,7 +265,7 @@ async function test() {
   for (const host of [world, rewards]) assert.match(text(host), /分析データがありません/);
   G.loader.setActive(false);
   assert.equal(classes.has("genesis-mode"), false);
-  assert.equal(back.textContent, "🗺️ 箱庭へ戻る");
+  assert.equal(back.textContent, "← VOID GARDEN");
   assert.equal(viewport, undefined);
   assert.equal(graphRoot.style.minWidth, "");
   for (const host of [world, rewards]) {

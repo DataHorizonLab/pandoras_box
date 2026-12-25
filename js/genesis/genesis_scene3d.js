@@ -9,6 +9,7 @@
       const ch = group.children[0];
       group.remove(ch);
       ch.traverse(obj => {
+        if (obj.isInstancedMesh) obj.dispose();
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
           if (Array.isArray(obj.material)) obj.material.forEach(mm => mm.dispose());
@@ -48,12 +49,20 @@
       this.center = { x: 0, y: 20, z: 0 };
       this.span = 900;
       this.cam = { yaw: 0.65, pitch: 0.72, zoom: 1, panX: 0, panZ: 0 };
+      this.viewMode = "field";
       this.active = false;
       this.rafId = 0;
       this.lastMs = 0;
     }
 
+    setViewMode(mode) {
+      if (!["field", "lattice", "phase"].includes(mode) || mode === this.viewMode) return;
+      this.viewMode = mode;
+      this.syncFrame(this.frame);
+    }
+
     syncFrame(frame) {
+      this.frame = frame;
       const THREE = this.THREE;
       disposeGroup(this.worldGroup);
       this.surfaceMesh = null;
@@ -66,7 +75,7 @@
       const posByCoord = new Map();
 
       if (sites.length) {
-        const surf = G.surface.buildSmoothSurface(THREE, sites);
+        const surf = G.surface.buildSurface(THREE, sites, edges, this.viewMode);
         this.surfaceMesh = surf.mesh;
         this.sitePts = surf.pts;
         this.worldGroup.add(surf.mesh);
@@ -84,14 +93,18 @@
           if (!Array.isArray(pair) || pair.length !== 2) continue;
           const a = posByCoord.get(pair[0][0] + "," + pair[0][1]);
           const b = posByCoord.get(pair[1][0] + "," + pair[1][1]);
-          if (a && b) pts.push(a.x, a.y + 8, a.z, b.x, b.y + 8, b.z);
+          if (a && b) {
+            const y = Math.max(a.y, b.y) + 12;
+            pts.push(a.x, a.y + 12, a.z, a.x, y, a.z, a.x, y, a.z, b.x, y, b.z,
+              b.x, y, b.z, b.x, b.y + 12, b.z);
+          }
         }
         if (pts.length) {
           const eGeo = new THREE.BufferGeometry();
           eGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
           this.worldGroup.add(new THREE.LineSegments(
             eGeo,
-            new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.55 })
+            new THREE.LineBasicMaterial({ color: 0x70faff, toneMapped: false })
           ));
         }
       }
@@ -167,6 +180,8 @@
       if (!this.surfaceMesh || !this.sitePts.length) return null;
       const surfHits = this.raycaster.intersectObject(this.surfaceMesh, false);
       if (!surfHits.length) return null;
+      const instance = surfHits[0].instanceId;
+      if (instance !== undefined) return { site: this.sitePts[instance].s };
       const pt = surfHits[0].point;
       let best = null;
       let bestD2 = Infinity;

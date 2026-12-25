@@ -27,14 +27,14 @@
   const nav = element("nav", document.body);
   nav.id = "immersiveNav";
   nav.setAttribute("aria-label", "世界の観測");
-  const brand = element("strong", nav, "パンドラの箱");
+  const brand = element("strong", nav, "VOID GARDEN");
   const clock = element("span", nav);
   clock.className = "shell-clock";
   const quick = button(nav, "▶", () => play.click());
   const reveal = button(document.body, "☰", () => setCompact(false));
   reveal.className = "shell-reveal";
   reveal.setAttribute("aria-label", "ナビゲーションを表示");
-  const back = button(find("header"), "🗺️ 箱庭へ戻る", () => home.click());
+  const back = button(find("header"), "← VOID GARDEN", () => home.click());
   back.className = "shell-return";
   const toast = button(document.body, "", () => {
     toggle("info");

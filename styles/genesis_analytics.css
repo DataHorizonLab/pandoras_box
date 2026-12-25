@@ -242,3 +242,18 @@ body.genesis-mode #immersiveNav button:is(:hover, [aria-expanded="true"], [aria-
   body.genesis-mode .tab-btn { padding: 7px 9px; font-size: .76rem; }
   body.genesis-mode .card { padding: 10px; }
 }
+
+.cosmo-bar [data-mode] {
+  background: rgba(23, 41, 66, .7);
+  border: 1px solid #354963;
+  color: #c8d8ec;
+}
+.cosmo-bar [data-mode][aria-pressed="true"] {
+  background: #103f50;
+  border-color: #51d4e5;
+  color: #baffff;
+}
+.cosmo-bar [data-mode="phase"][aria-pressed="true"] + .cosmo-stat-text::before {
+  content: "凝集度  0 藍 → 0.5 青緑 → 1 金  ｜ ";
+  color: #9aeef5;
+}

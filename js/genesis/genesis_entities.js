@@ -4,7 +4,6 @@
   const byId = id => document.getElementById(id);
   const fields = ["structure_id", "organism_id", "agent_id", "cells", "age", "maintenance", "throughput",
     "localization", "mobility", "complexity", "parent_id", "offspring", "heritability", "evidence"];
-  const empty = "0件 · まだ観測された構造・生物はありません";
   const originals = new Map();
   let selected = null;
   let tabList, tabDetail;
@@ -76,6 +75,12 @@
   function sync(ep) {
     unmount ??= mount();
     const items = records(ep.frame || {});
+    const sites = ep.frame?.sites || [];
+    const edges = ep.frame?.edges?.length ?? 0;
+    const state = sites.every(site => site.phase?.cohesion < 0.5) ? "・低凝集状態" : "";
+    const empty = sites.length
+      ? `高凝集の持続構造・生物：0件（現在 ${sites.length}領域・${edges}接続${state}／登録物質は「世界・年表」で確認）`
+      : "0件 · 空間領域・持続構造はまだありません";
     const active = items.find(item => item.key === selected) || items[0];
     selected = active?.key ?? null;
     byId("worldPeopleCount").textContent = items.length + "件";
