@@ -65,6 +65,13 @@
         stock.set(mid, rec);
       }
     }
+    if (!stock.size && data.matterStock) {
+      for (const [mid, row] of Object.entries(data.matterStock)) {
+        if (!Array.isArray(row) || !row[0]) continue;
+        grandTotal += row[0];
+        stock.set(mid, { total: row[0], sites: row[1], peak: row[2], coord: [row[3], row[4]] });
+      }
+    }
     const derived = new Map();
     for (const item of data.matterTypes) {
       for (const partId of Object.keys(item.parts || {})) {

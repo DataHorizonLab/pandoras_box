@@ -76,10 +76,10 @@ const document = {
   head: {
     appendChild(node) {
       if (!node.src) {
-        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225h$/);
+        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225i$/);
         return;
       }
-      assert.ok(node.src.endsWith("?v=20261225h"));
+      assert.ok(node.src.endsWith("?v=20261225i"));
       if (/genesis_(pointer|entities|surface|scene3d|graph|graph_inspector|analytics|tab_dom|matter_card|world_tab|statistics_tab)\.js/.test(node.src)) {
         execute(node.src.split("?")[0]);
       }
@@ -117,7 +117,7 @@ const context = vm.createContext({
   async fetch(url) {
     const tick = Number(url.match(/E(\d+)/)[1]);
     const frame = {
-      sites: tick === 2 ? [{ q: 0, r: 0, amounts: { future: 7 } }] : [],
+      sites: tick === 2 ? [{ q: 0, r: 0 }] : [],
       edges: [], structures: [], totals: { energy_j: tick * 10 },
     };
     return { ok: true, json: async () => ({ tick, frame }) };
@@ -141,6 +141,7 @@ const meta = {
       { tick: 1, kind: "time_concept", value: "early" },
       { tick: 2, kind: "time_concept", value: "future-time" },
     ],
+    stock_history: [{ tick: 1, stock: {} }, { tick: 2, stock: { future: [7, 1, 7, 0, 0] } }],
     milestones: [
       { tick: 1, label: "初出", detail: "<img>" },
       { tick: 1, published_tick: 2, label: "複製", detail: "future-child" },

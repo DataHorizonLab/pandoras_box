@@ -48,8 +48,13 @@
       if (change.tick > tick) break;
       settings[change.kind] = change.value;
     }
+    let matterStock = null;
+    for (const snap of data.stock_history || []) {
+      if (snap.tick > tick) break;
+      matterStock = snap.stock;
+    }
     return {
-      tick, available: true, settings,
+      tick, available: true, settings, matterStock,
       matterTypes: data.matter_types.filter(item => item.defined_tick <= tick),
       interactions: data.interactions.filter(item => item.defined_tick <= tick),
       milestones: data.milestones.filter(event => event.tick <= tick && (event.published_tick ?? event.tick) <= tick),
