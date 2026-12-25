@@ -87,16 +87,16 @@
         this.span = 900;
       }
 
-      if (edges.length) {
+      if (edges.length && this.viewMode === "lattice") {
         const pts = [];
         for (const pair of edges) {
           if (!Array.isArray(pair) || pair.length !== 2) continue;
           const a = posByCoord.get(pair[0][0] + "," + pair[0][1]);
           const b = posByCoord.get(pair[1][0] + "," + pair[1][1]);
           if (a && b) {
-            const y = Math.max(a.y, b.y) + 12;
-            pts.push(a.x, a.y + 12, a.z, a.x, y, a.z, a.x, y, a.z, b.x, y, b.z,
-              b.x, y, b.z, b.x, b.y + 12, b.z);
+            const y = Math.max(a.y, b.y) + 10;
+            pts.push(a.x, a.y + 6, a.z, a.x, y, a.z, a.x, y, a.z, b.x, y, b.z,
+              b.x, y, b.z, b.x, b.y + 6, b.z);
           }
         }
         if (pts.length) {
@@ -104,7 +104,7 @@
           eGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
           this.worldGroup.add(new THREE.LineSegments(
             eGeo,
-            new THREE.LineBasicMaterial({ color: 0x70faff, toneMapped: false })
+            new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.42 })
           ));
         }
       }

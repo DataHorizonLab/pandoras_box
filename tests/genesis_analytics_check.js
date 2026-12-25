@@ -76,10 +76,10 @@ const document = {
   head: {
     appendChild(node) {
       if (!node.src) {
-        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225f$/);
+        if (node.id === "genesisAnalyticsStyles") assert.match(node.href, /20261225g$/);
         return;
       }
-      assert.ok(node.src.endsWith("?v=20261225f"));
+      assert.ok(node.src.endsWith("?v=20261225g"));
       if (/genesis_(pointer|entities|surface|scene3d|graph|graph_inspector|analytics|tab_dom|matter_card|world_tab|statistics_tab)\.js/.test(node.src)) {
         execute(node.src.split("?")[0]);
       }
@@ -218,8 +218,11 @@ async function test() {
     assert.equal(button["aria-pressed"], "true");
     scene.setViewMode(button.dataset.mode);
     const mesh = scene.surfaceMesh;
-    if (scene.viewMode === "lattice") assert.equal(mesh.count, 3);
-    else {
+    if (scene.viewMode === "lattice") {
+      assert.equal(mesh.count, 3);
+      assert.equal(scene.worldGroup.children.length, 2);
+    } else {
+      assert.equal(scene.worldGroup.children.length, 1);
       const { position, color } = mesh.geometry.attributes;
       const mid = scene.sitePts[1].wx / 2;
       const xs = Array.from(position.array).filter((_, i) => i % 3 === 0);

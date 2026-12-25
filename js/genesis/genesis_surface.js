@@ -83,7 +83,7 @@
         varying vec3 lightColor;
         void main() {
           vec2 d = gl_PointCoord - .5;
-          gl_FragColor = vec4(lightColor, exp(-20. * dot(d, d)));
+          gl_FragColor = vec4(lightColor, 0.34 * exp(-7.5 * dot(d, d)));
         }`
     })));
   }
