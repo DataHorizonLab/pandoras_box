@@ -4,9 +4,9 @@
     "worlds":  [
                    {
                        "world_id":  "genesis_v22_10k",
-                       "world_name":  "VOID GARDEN v2.2 (26B-A4B)（T90・3領域・0構造・進行中）",
+                       "world_name":  "VOID GARDEN v2.2 (26B-A4B)（T130・3領域・0構造・進行中）",
                        "format":  "genesis_v2",
-                       "latest_tick":  90,
+                       "latest_tick":  130,
                        "region_count":  3,
                        "lineage_count":  0,
                        "meta_rel":  "data/genesis_v22_10k/meta.json",
